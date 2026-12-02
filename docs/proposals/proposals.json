@@ -2,6 +2,17 @@
   "schemaVersion": 1,
   "proposals": [
     {
+      "mip": "MIP#264901",
+      "title": "RIF on Chain Governance Split",
+      "tags": ["usdrif", "voting"],
+      "status": "Draft",
+      "date": null,
+      "summary": "Moves RIF on Chain from Money on Chain governance to a dedicated ROC-token governance system so RoC can make its own protocol and operational decisions. Successful execution is intended to activate a time-locked RIFPRO distribution for eligible MOC holders.",
+      "file": "MIP264901-rif-on-chain-governance-split.md",
+      "forumUrl": null,
+      "changers": []
+    },
+    {
       "mip": "MIP#264301",
       "title": "Flow Rewards and Oracle Reliability Improvements",
       "tags": ["doc", "usdrif", "oracles"],
