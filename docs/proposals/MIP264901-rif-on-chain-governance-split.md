@@ -20,17 +20,17 @@ MOC holders currently govern RoC and will decide whether to approve the transfer
 
 The new ROC governance token will have a fixed supply of 1 billion tokens. At deployment, the full supply will be sent to a wallet designated by Rootstock Labs. Rootstock Labs can use the tokens it holds to participate in RoC governance or transfer some to RIF holders or other parties, who could then submit and vote on RoC proposals subject to the governance rules. The voting section of the RoC dApp is intended to follow the same proposal and voting process used in the MoC dApp. MOC holders will continue to govern Money on Chain.
 
-### Transfer control of RoC contracts
+RoC governance will launch with the same proposal and voting timings and thresholds in use by MoC governance at the time of deployment. Those settings will stay in place while Rootstock Labs reviews how they work in practice. Any later changes will go through RoC governance.
 
-The `RocGovernanceMigrationChanger` transfers control of these components to the new RoC Governor in one transaction:
+### Powers of the new RoC governance
 
-| Component | What the new Governor will control |
-| --- | --- |
-| Multi-collateral guard | How RoC coordinates its collateral pools |
-| RIF and DOC collateral pools | Settings for collateral, minting, and redemptions |
-| Operations queues for both pools | Settings for queued protocol operations |
-| Vendor registry (`MocVendors`) | Governance settings for vendors |
-| USDRIF, RIFPRO, and ROCR tokens | The tokens' governed settings |
+The new governance will have full authority over the RoC protocol, including the power to make changes like these.
+
+- Change coverage parameters.
+- Add new collateral buckets and pegged tokens.
+- Change the fees RoC collects and decide who receives protocol revenue and how it is shared.
+- Change vendor settings.
+- Upgrade any RoC protocol contract under its authority.
 
 ### Keep existing ties to MoC and OMOC at launch
 
@@ -59,15 +59,15 @@ Holders have 180 days after the unlock to claim before recovery becomes availabl
 
 ## Pending definitions
 
-- **RIFPRO amount** — Total amount Rootstock Labs will fund for eligible MOC holders.
-- **Funding address** — The Rootstock Labs address that will hold the RIFPRO and approve the deployed changer to spend it.
-- **Snapshot and allocations** — Final snapshot block height, the list of excluded addresses and supported custody or vesting arrangements, and verification of the beneficiary list and allocations before deployment.
-- **Recovery address** — The Rootstock Labs address that can recover and receive unclaimed RIFPRO after the claim window.
-- **Initial ROC recipient** — The Rootstock Labs wallet that will receive the full ROC supply at deployment. Rootstock Labs can use those tokens to participate in governance or transfer them to others.
-- **RoC governance contract addresses** — The deployed addresses of the ROC token, the new RoC Governor, and its voting contract.
-- **RoC voting rules** — The final settings for submitting proposals, how long voting lasts, and what quorum and approval thresholds apply.
-- **Execution and distribution contracts** — Final deployment addresses, verification that the deployment uses the 365-day lock and 180-day period before recovery, and independent security review of the final contracts.
+- **RIFPRO amount** — How much RIFPRO Rootstock Labs will fund for eligible MOC holders.
+- **Snapshot block** — Which Rootstock block will determine eligible MOC balances.
+- **Snapshot exclusions and custody** — Which additional addresses to exclude and which balances held in custody or vesting to attribute to a beneficiary.
+- **RIFPRO funding address** — Which Rootstock Labs wallet will hold the RIFPRO and authorize the changer to spend it.
+- **RIFPRO recovery address** — Which Rootstock Labs wallet will be authorized to recover and receive unclaimed RIFPRO.
+- **Initial ROC recipient** — Which Rootstock Labs wallet will receive the full ROC supply for governance participation or later distribution.
 
 ## Changer Contract
 
-The changer and distribution contract addresses will be added before submission. [Migration changer source](https://github.com/money-on-chain/airdrop-roc/blob/e849f015de3475bd11d6d2f0b24a030292fbf1bd/contracts/changers/roc_governance_migration/RocGovernanceMigrationChanger.sol) · [RIFPRO distribution source](https://github.com/money-on-chain/airdrop-roc/blob/e849f015de3475bd11d6d2f0b24a030292fbf1bd/contracts/RocGovernanceAirdrop.sol)
+The ROC token, the new RoC Governor, and its voting contract are deployed before the migration changer. The changer is configured with the new Governor and the voting contract that controls it. Deploying the changer also creates the RIFPRO distribution contract.
+
+Before submission, this section will list the deployed addresses of the ROC token, the new Governor, its voting contract, the changer, and the RIFPRO distribution contract. Deployment checks will verify the 365-day withdrawal lock and the additional 180 days before recovery becomes available. The final contracts will undergo an independent security review. [Migration changer source](https://github.com/money-on-chain/airdrop-roc/blob/e849f015de3475bd11d6d2f0b24a030292fbf1bd/contracts/changers/roc_governance_migration/RocGovernanceMigrationChanger.sol) · [RIFPRO distribution source](https://github.com/money-on-chain/airdrop-roc/blob/e849f015de3475bd11d6d2f0b24a030292fbf1bd/contracts/RocGovernanceAirdrop.sol)
