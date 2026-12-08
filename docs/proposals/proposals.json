@@ -7,7 +7,7 @@
       "tags": ["usdrif", "oracles", "voting", "staking"],
       "status": "Draft",
       "date": null,
-      "summary": "Moves RIF on Chain to dedicated ROC-token governance and redirects RoC revenue formerly paid to MOC stakers. That share will be paid in RIF to an address designated to benefit RIF ecosystem users. Successful execution activates a time-locked RIFPRO distribution for eligible MOC holders.",
+      "summary": "Moves RIF on Chain to dedicated ROC-token governance and redirects RoC revenue formerly paid to MOC stakers. That share will be paid in RIF to an address designated to benefit RIF ecosystem users. Successful execution activates a time-locked RIFPRO allocation for the Money on Chain Foundation to fund protocol development and security hardening.",
       "file": "MIP264901-rif-on-chain-governance-split.md",
       "forumUrl": null,
       "changers": []

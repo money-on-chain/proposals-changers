@@ -6,13 +6,13 @@
 
 ## Overview
 
-Rootstock Labs proposes to move governance of RIF on Chain (RoC) from Money on Chain (MoC) to a dedicated governance system using a new ROC token, so RoC can make its own protocol and operational decisions. The proposal also redirects RoC revenue currently paid to MOC stakers to benefit users of the RIF ecosystem. If MOC holders approve the proposal and it executes successfully, eligible MOC holders will receive time-locked RIFPRO allocations funded by Rootstock Labs.
+Rootstock Labs proposes to move governance of RIF on Chain (RoC) from Money on Chain (MoC) to a dedicated governance system using a new ROC token, so RoC can make its own protocol and operational decisions. The proposal also redirects RoC revenue currently paid to MOC stakers to benefit users of the RIF ecosystem. If MOC holders approve the proposal and it executes successfully, Rootstock Labs will fund a time-locked RIFPRO allocation for the Money on Chain Foundation. The Foundation will use the entire allocation for development and security hardening of the Money on Chain protocol.
 
 ## Motivation
 
 Rootstock Labs supports the RIF ecosystem and proposes to take responsibility for RoC governance so it can set priorities for the protocol, manage its upgrades and operating parameters, and decide how to fund the services RoC relies on. The split also gives Rootstock Labs a way to bring RIF holders and other participants into RoC governance over time by distributing ROC voting tokens.
 
-MOC holders currently govern RoC and will decide whether to approve the transfer. Once the approved proposal executes, the new RoC governance will take over authority for the affected contracts, including decisions about protocol revenue. As part of the proposed handover, Rootstock Labs will fund a time-locked distribution of RIFPRO to eligible MOC holders, contingent on approval and successful execution.
+MOC holders currently govern RoC and will decide whether to approve the transfer. Once the approved proposal executes, the new RoC governance will take over authority for the affected contracts, including decisions about protocol revenue. As part of the proposed handover, Rootstock Labs will fund a time-locked RIFPRO allocation for the Money on Chain Foundation, contingent on approval and successful execution.
 
 ## Proposed changes
 
@@ -54,29 +54,23 @@ The percentages below are shares of the revenue received by each component.
 
 ### How the RIFPRO distribution is funded
 
-1. **Finalize the snapshot.** Before deploying the changer, select a Rootstock block that has already been mined, take the snapshot at that block, and verify the final beneficiary list and RIFPRO allocations.
-2. **Deploy the changer.** At deployment, the changer records how much RIFPRO it will require at execution and which Rootstock Labs address it will draw the funds from. It also creates the distribution contract.
-3. **Load and lock the beneficiary list.** The deployment script uses the deployer’s wallet to add the verified addresses, snapshot balances, and allocations to the distribution contract in batches. The deployer can correct mistaken entries before the list is locked. The script permanently locks the list once the loaded allocations match the reviewed list and add up to the full RIFPRO amount. This happens before the proposal is submitted for voting.
-4. **Fund the address and grant permission.** After deployment, Rootstock Labs can put the agreed amount of RIFPRO in the designated funding address it controls. Before submitting the proposal, Rootstock Labs uses that same address to approve the deployed changer to spend the agreed amount. This is a transaction on the RIFPRO token contract, using `approve(changerAddress, amount)`. The funds stay at the funding address, and Rootstock Labs can move them or revoke the approval until the proposal executes.
-5. **Vote and execute.** If MOC holders approve the proposal, the changer updates the revenue routes, transfers governance, pulls the full RIFPRO allocation from the funding address, and activates the distribution in one transaction. If the beneficiary list has not been locked, the required funding or approval is missing, or the distribution cannot be activated, the entire transaction reverts.
+1. **Select the Foundation recipient.** Before deploying the changer, manually select one wallet controlled by the Money on Chain Foundation. Publish that address and the agreed RIFPRO amount before the proposal is submitted for voting. The address receives the entire allocation.
+2. **Deploy the changer.** The changer records the agreed RIFPRO amount and the Rootstock Labs funding address. It creates the distribution contract with the selected Foundation address fixed as its sole recipient.
+3. **Fund the address and grant permission.** After deployment, Rootstock Labs can put the agreed amount of RIFPRO in the designated funding address it controls. Before submitting the proposal, Rootstock Labs uses that same address to approve the deployed changer to spend the agreed amount. This is a transaction on the RIFPRO token contract, using `approve(changerAddress, amount)`. The funds stay at the funding address, and Rootstock Labs can move them or revoke the approval until the proposal executes.
+4. **Vote and execute.** If MOC holders approve the proposal, the changer updates the revenue routes, transfers governance, pulls the full RIFPRO allocation from the funding address, and activates the distribution in one transaction. If the required funding or approval is missing, or the distribution cannot be activated, the entire transaction reverts.
 
 If the proposal is rejected, expires, or otherwise never executes successfully, the RIFPRO remains under Rootstock Labs' control at the funding address.
 
-### Who can withdraw RIFPRO and when
+### When the Foundation can withdraw RIFPRO
 
-The snapshot counts MOC held in wallets, MOC actively staked, and MOC awaiting withdrawal from staking. Wallet and staking balances count toward the address that holds or staked them. Balances held through supported custodians or vesting contracts count toward the beneficiary specified in the snapshot rules and are counted once. The snapshot excludes the zero address, the protocol contracts that hold these balances, and any other addresses listed in the final snapshot rules.
+All RIFPRO stays locked for the first 365 days after execution, then unlocks in full. Only the designated Foundation address can withdraw the allocation, which it receives directly in one transaction.
 
-Anyone with a combined eligible balance of **at least 1,000 MOC** at the snapshot block qualifies. The beneficiaries share **100% of the RIFPRO deposited for the distribution**, in proportion to their eligible MOC balances. Any RIFPRO left over from rounding goes to beneficiaries with the largest fractional shares. The snapshot block height, beneficiary list, and allocations will be published before the changer is submitted for voting.
-
-All RIFPRO stays locked for the first 365 days after execution, then unlocks in full. Each beneficiary can withdraw their full allocation directly to their own wallet in one transaction. A withdrawal page will be made available in Rootstock Collective and announced as the unlock date approaches.
-
-Holders have two years after the unlock to withdraw before recovery becomes available. Starting 1,095 days after execution, only Rootstock Labs can recover any RIFPRO that has yet to be withdrawn. Recovery closes withdrawals. If every beneficiary withdraws their full allocation within those two years, Rootstock Labs will have nothing to recover.
+The Foundation has two years after the unlock to withdraw before recovery becomes available. Starting 1,095 days after execution, only Rootstock Labs can recover any RIFPRO that has yet to be withdrawn. Recovery closes withdrawals.
 
 ## Pending definitions
 
-- **RIFPRO amount** — How much RIFPRO Rootstock Labs will fund for eligible MOC holders.
-- **Snapshot block** — Which Rootstock block will determine eligible MOC balances.
-- **Snapshot exclusions and custody** — Which additional addresses to exclude and which balances held in custody or vesting to attribute to a beneficiary.
+- **RIFPRO amount** — How much RIFPRO Rootstock Labs will fund for the Money on Chain Foundation.
+- **RIFPRO recipient** — Which Money on Chain Foundation wallet will receive the full allocation for protocol development and security hardening.
 - **RIFPRO funding address** — Which Rootstock Labs wallet will hold the RIFPRO and authorize the changer to spend it.
 - **RIFPRO recovery address** — Which Rootstock Labs wallet will be authorized to recover and receive unclaimed RIFPRO.
 - **Initial ROC recipient** — Which Rootstock Labs wallet will receive the full ROC supply for governance participation or later distribution.
@@ -87,6 +81,6 @@ Holders have two years after the unlock to withdraw before recovery becomes avai
 
 The ROC token, the new RoC Governor, and its voting contract are deployed before the migration changer. The `RocGovernanceRevenueMigrationChanger` is configured with the new Governor and the voting contract that controls it. The deployment also sets up the OMOC rewards gateway, the new MOC-to-RIF and DOC-to-RIF auctions, and the RIFPRO distribution contract. The changer registers the new revenue tasks with TasksRunner when it executes.
 
-Before submission, this section will list the deployed addresses and verified source code for the governance, revenue, and RIFPRO distribution contracts, along with the approved RIF beneficiary address configured in the changer. Deployment checks will verify the beneficiary list, the revenue routes, the 365-day withdrawal lock, and the two years from unlock until recovery becomes available. The final contracts will undergo an independent security review.
+Before submission, this section will list the deployed addresses and verified source code for the governance, revenue, and RIFPRO distribution contracts, along with the approved RIF revenue beneficiary and the Foundation's RIFPRO recipient address. Deployment checks will verify the sole RIFPRO recipient, the revenue routes, the 365-day withdrawal lock, and the two years from unlock until recovery becomes available. The final contracts will undergo an independent security review.
 
 The current changer hands over control of the contract that adds collateral buckets. That contract leaves collateral selection to governance. Enforcing the Money on Chain token limit on-chain will require a rule that stays in force through future upgrades.
