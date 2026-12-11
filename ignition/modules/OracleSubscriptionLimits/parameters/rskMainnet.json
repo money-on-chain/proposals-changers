@@ -1,0 +1,15 @@
+{
+  "OracleSubscriptionLimitsModule": {
+    "oracleManagerProxy": "0x64A5634b2d1f17DC7C4765aAcD222f8e9Eb7712C",
+    "btcUsdCoinPair": "0xa288319eCb63301e21963E21EF3Ca8fb720d2672",
+    "rifUsdCoinPair": "0xaFb1B8C320ACc776c1279bcDB24Ab8F84aB727A4",
+    "tasksRunner": "0xd99a43ba443068Ea539CeB623aE24e6C9910b975",
+    "upgradeDelegatorOracle": "0x131564703310a294C1bFDC09D10EC0659f18E253",
+    "minCPSubscriptionStake": "100000000000000000000000",
+    "maxEligibleOracles": 15,
+    "initialEligibleOracles": [],
+    "btcUsdMaxSubscribedOracles": 12,
+    "rifUsdMaxSubscribedOracles": 12,
+    "tasksRunnerMaxSubscribedOracles": 12
+  }
+}
