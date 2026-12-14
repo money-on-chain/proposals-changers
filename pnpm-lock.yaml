@@ -21,8 +21,8 @@ importers:
         specifier: git+ssh://git@github.com/money-on-chain/main-sc-protocol-v2.git#v3.0.9
         version: main-sc-protocol-v2@git+ssh://git@github.com/money-on-chain/main-sc-protocol-v2.git#808fae8dba59c793d490b0b3668fbeb23c773c9b(hardhat@3.9.0)
       '@moc/oracles':
-        specifier: git+ssh://git@github.com/money-on-chain/OMoC-Decentralized-Oracle.git#v3.0.21
-        version: '@moneyonchain/oracles@https://codeload.github.com/money-on-chain/OMoC-Decentralized-Oracle/tar.gz/56f375012865708bab90310c0aab5fadc276d309(df4a42fcff5708e2f8a6af25e62e6801)'
+        specifier: git+ssh://git@github.com/money-on-chain/OMoC-Decentralized-Oracle.git#v3.0.30
+        version: '@moneyonchain/oracles@https://codeload.github.com/money-on-chain/OMoC-Decentralized-Oracle/tar.gz/d651cbe1044ca64f8e3ae11c64179cf55c30499a(df4a42fcff5708e2f8a6af25e62e6801)'
       '@moc/periphery':
         specifier: git+ssh://git@github.com/money-on-chain/MoC-Periphery#v3.0.7
         version: '@moneyonchain/periphery@https://codeload.github.com/money-on-chain/MoC-Periphery/tar.gz/b035865cebae53c3835572eda84f9e98028b7a14'
@@ -34,7 +34,7 @@ importers:
         version: money-on-chain@https://codeload.github.com/money-on-chain/main-RBTC-contract/tar.gz/371d48eb97706997cb63a9e19a52ecd7a164f679(supports-color@8.1.1)(typescript@5.9.3)(zod@3.25.76)
       '@moc/roc':
         specifier: git+ssh://git@github.com/money-on-chain/roc-sc-protocol-v2.git#v3.2.1
-        version: roc-sc-protocol-v2@git+ssh://git@github.com/money-on-chain/roc-sc-protocol-v2.git#661d3395cda27521357eab2d457b92cc9c334af9(c8a5a9aabdbaee697860614acaf16a86)
+        version: roc-sc-protocol-v2@git+ssh://git@github.com/money-on-chain/roc-sc-protocol-v2.git#661d3395cda27521357eab2d457b92cc9c334af9(0eddf350575d2ff8949b6db7893286cc)
       '@moc/voting':
         specifier: git+ssh://git@github.com/money-on-chain/MoC-Gobernanza.git#v3.0.4
         version: '@moneyonchain/voting@git+ssh://git@github.com/money-on-chain/MoC-Gobernanza.git#ecfe8fbe0922d1f6315877054090cb113d852f13(@moneyonchain/periphery@https://codeload.github.com/money-on-chain/MoC-Periphery/tar.gz/b035865cebae53c3835572eda84f9e98028b7a14)(typescript@5.9.3)(zod@3.25.76)'
@@ -516,9 +516,9 @@ packages:
     peerDependencies:
       '@moc/periphery': 3.0.5
 
-  '@moneyonchain/oracles@https://codeload.github.com/money-on-chain/OMoC-Decentralized-Oracle/tar.gz/56f375012865708bab90310c0aab5fadc276d309':
-    resolution: {gitHosted: true, integrity: sha512-Z8ZzBOo5cH2x1X0/6kMy89GF6ntdPjIuHjAS7nwsawzINY78QQsM4YutVuRWAP5WNJBWOECpif2ro/bITQtzUA==, tarball: https://codeload.github.com/money-on-chain/OMoC-Decentralized-Oracle/tar.gz/56f375012865708bab90310c0aab5fadc276d309}
-    version: 3.0.21
+  '@moneyonchain/oracles@https://codeload.github.com/money-on-chain/OMoC-Decentralized-Oracle/tar.gz/d651cbe1044ca64f8e3ae11c64179cf55c30499a':
+    resolution: {gitHosted: true, integrity: sha512-C6tqyN9QwFBRBjbGpOWJmAy8QiWMMudp5QjcH6qbEn1CGYWncP6G3UYPiaheF62ofUUpfzOrZTqHlkyEwFQwpw==, tarball: https://codeload.github.com/money-on-chain/OMoC-Decentralized-Oracle/tar.gz/d651cbe1044ca64f8e3ae11c64179cf55c30499a}
+    version: 3.0.30
     peerDependencies:
       '@moc/moc-main': 3.0.9
       '@moc/periphery': 3.0.5
@@ -2637,6 +2637,7 @@ packages:
   glob@13.0.6:
     resolution: {integrity: sha512-Wjlyrolmm8uDpm/ogGyXZXb1Z+Ca2B8NbJwqBVg0axK9GbBeoS7yGV6vjXnYdGm6X53iehEuxxbyiKp8QmN4Vw==}
     engines: {node: 18 || 20 || >=22}
+    deprecated: Old versions of glob are not supported, and contain widely publicized security vulnerabilities, which have been fixed in the current version. Please update. Support for old versions may be purchased (at exorbitant rates) by contacting i@izs.me
 
   glob@7.1.3:
     resolution: {integrity: sha512-vcfuiIxogLV4DlGBHIUOwI0IbrJ8HWPc4MU7HzviGeNho/UJDfi6B5p3sHeWIQ0KGIU0Jpxi5ZHxemQfLkkAwQ==}
@@ -5688,7 +5689,7 @@ snapshots:
       '@moc/periphery': '@moneyonchain/periphery@https://codeload.github.com/money-on-chain/MoC-Periphery/tar.gz/b035865cebae53c3835572eda84f9e98028b7a14'
       '@openzeppelin/contracts-ethereum-package': 3.0.0
 
-  '@moneyonchain/oracles@https://codeload.github.com/money-on-chain/OMoC-Decentralized-Oracle/tar.gz/56f375012865708bab90310c0aab5fadc276d309(df4a42fcff5708e2f8a6af25e62e6801)':
+  '@moneyonchain/oracles@https://codeload.github.com/money-on-chain/OMoC-Decentralized-Oracle/tar.gz/d651cbe1044ca64f8e3ae11c64179cf55c30499a(df4a42fcff5708e2f8a6af25e62e6801)':
     dependencies:
       '@moc/moc-main': main-sc-protocol-v2@git+ssh://git@github.com/money-on-chain/main-sc-protocol-v2.git#808fae8dba59c793d490b0b3668fbeb23c773c9b(hardhat@3.9.0)
       '@moc/periphery': '@moneyonchain/periphery@https://codeload.github.com/money-on-chain/MoC-Periphery/tar.gz/b035865cebae53c3835572eda84f9e98028b7a14'
@@ -9901,10 +9902,10 @@ snapshots:
     dependencies:
       bn.js: 5.2.5
 
-  roc-sc-protocol-v2@git+ssh://git@github.com/money-on-chain/roc-sc-protocol-v2.git#661d3395cda27521357eab2d457b92cc9c334af9(c8a5a9aabdbaee697860614acaf16a86):
+  roc-sc-protocol-v2@git+ssh://git@github.com/money-on-chain/roc-sc-protocol-v2.git#661d3395cda27521357eab2d457b92cc9c334af9(0eddf350575d2ff8949b6db7893286cc):
     dependencies:
       '@moc/flow': '@moneyonchain/flow@git+ssh://git@github.com/money-on-chain/MoC-Flow.git#d61fc642f792b1996485a2e43027b8a7a7e1bb14(@moneyonchain/periphery@https://codeload.github.com/money-on-chain/MoC-Periphery/tar.gz/b035865cebae53c3835572eda84f9e98028b7a14)'
-      '@moc/oracles': '@moneyonchain/oracles@https://codeload.github.com/money-on-chain/OMoC-Decentralized-Oracle/tar.gz/56f375012865708bab90310c0aab5fadc276d309(df4a42fcff5708e2f8a6af25e62e6801)'
+      '@moc/oracles': '@moneyonchain/oracles@https://codeload.github.com/money-on-chain/OMoC-Decentralized-Oracle/tar.gz/d651cbe1044ca64f8e3ae11c64179cf55c30499a(df4a42fcff5708e2f8a6af25e62e6801)'
       '@moc/price-oracle-interfaces': price-oracle-interfaces@https://codeload.github.com/money-on-chain/price_oracle_interfaces/tar.gz/1d40834055f9d12ac3b3ce98bce82199336eb7d9
       '@nomicfoundation/hardhat-ignition': 3.1.8(@nomicfoundation/hardhat-verify@3.1.0(hardhat@3.9.0))(hardhat@3.9.0)
       '@nomicfoundation/hardhat-verify': 3.1.0(hardhat@3.9.0)
