@@ -1,6 +1,6 @@
 # Oracle Subscription Limits, Global Registration Cap, and Quorum Protection
 
-> :memo: `MIP#TBD`
+> :memo: `MIP#265101`
 
 > :warning: **Status: `Draft`**
 
@@ -34,10 +34,10 @@ Additionally, an oracle that subscribes mid-round and immediately withdraws belo
 
 ### 3. Apply new subscription limits via governance
 
-Through the `OracleSubscriptionLimits` changer contract (configured via Ignition parameters for `rskMainnet` and `rskTestnet`):
+Through the `MIP265101OracleSubscriptionLimits` changer contract (configured via Ignition parameters for `rskMainnet` and `rskTestnet`):
 
-- Updates `minCPSubscriptionStake`, `maxEligibleOracles`, and `eligibleOracles` on `OracleManager`. The `initialEligibleOracles` list is automatically populated in the changer constructor from the union of currently subscribed oracles across `BTC/USD`, `RIF/USD`, and `TasksRunner` meeting `minCPSubscriptionStake` (top `maxEligibleOracles` by stake), can be previewed via `computeInitialEligibleOracles()`, and can be permissionlessly refreshed prior to execution via `refreshInitialEligibleOracles()`.
-- Updates `maxSubscribedOraclesPerRound` and `maxMissedSigRounds` (set to `3` rounds) on `BTC/USD`, `RIF/USD`, and `TasksRunner`, and caches `minOraclesPerRound` locally on `BTC/USD` and `RIF/USD`.
+- Updates `minCPSubscriptionStake` (`800,000 MOC` on RSK Mainnet), `maxEligibleOracles` (`15`), and `eligibleOracles` on `OracleManager`. The `initialEligibleOracles` list is automatically populated in the changer constructor from the union of currently subscribed oracles across `BTC/USD`, `RIF/USD`, and `TasksRunner` meeting `minCPSubscriptionStake` (top `maxEligibleOracles` by stake), can be previewed via `computeInitialEligibleOracles()`, and can be permissionlessly refreshed prior to execution via `refreshInitialEligibleOracles()`.
+- Updates `maxSubscribedOraclesPerRound` (`12`) and `maxMissedSigRounds` (`3` rounds) on `BTC/USD`, `RIF/USD`, and `TasksRunner`, and caches `minOraclesPerRound` locally on `BTC/USD` and `RIF/USD`.
 - Automatically prunes any subscriber across the 3 feeds that is not in `eligibleOracles` or has stake below `minCPSubscriptionStake` at execution time.
 
 > [!WARNING]
@@ -51,10 +51,10 @@ Only oracles meeting the updated minimum stake and global top-N stake threshold 
 
 ## Changer Contract
 
-| Contract                   | Network     | Address |
-| -------------------------- | ----------- | ------- |
-| `OracleSubscriptionLimits` | RSK Mainnet | TBD     |
-| `OracleSubscriptionLimits` | RSK Testnet | TBD     |
+| Contract                            | Network     | Address |
+| ----------------------------------- | ----------- | ------- |
+| `MIP265101OracleSubscriptionLimits` | RSK Mainnet | TBD     |
+| `MIP265101OracleSubscriptionLimits` | RSK Testnet | TBD     |
 
 ## Upgraded Contracts
 

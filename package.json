@@ -93,8 +93,8 @@
     "validate:proposals": "node scripts/proposals/validate-proposals.mjs",
     "deploy:testnet:mip26-4301:ignition": "npx hardhat --network rskTestnet --build-profile default ignition deploy ignition/modules/MIP26-4301/MIP26-4301.js --parameters ignition/modules/MIP26-4301/parameters/rskTestnet.json --deployment-id mip26-4301-rsk-testnet",
     "deploy:mainnet:mip26-4301:ignition": "npx hardhat --network rskMainnet --build-profile default ignition deploy ignition/modules/MIP26-4301/MIP26-4301.js --parameters ignition/modules/MIP26-4301/parameters/rskMainnet.json --deployment-id mip26-4301-rsk-mainnet",
-    "deploy:testnet:oracle-subscription-limits:ignition": "npx hardhat --network rskTestnet --build-profile default ignition deploy ignition/modules/OracleSubscriptionLimits/OracleSubscriptionLimits.js --parameters ignition/modules/OracleSubscriptionLimits/parameters/rskTestnet.json --deployment-id oracle-subscription-limits-rsk-testnet",
-    "deploy:mainnet:oracle-subscription-limits:ignition": "npx hardhat --network rskMainnet --build-profile default ignition deploy ignition/modules/OracleSubscriptionLimits/OracleSubscriptionLimits.js --parameters ignition/modules/OracleSubscriptionLimits/parameters/rskMainnet.json --deployment-id oracle-subscription-limits-rsk-mainnet"
+    "deploy:testnet:mip26-5101:ignition": "npx hardhat --network rskTestnet --build-profile default ignition deploy ignition/modules/MIP26-5101/MIP26-5101.js --parameters ignition/modules/MIP26-5101/parameters/rskTestnet.json --deployment-id mip26-5101-rsk-testnet",
+    "deploy:mainnet:mip26-5101:ignition": "npx hardhat --network rskMainnet --build-profile default ignition deploy ignition/modules/MIP26-5101/MIP26-5101.js --parameters ignition/modules/MIP26-5101/parameters/rskMainnet.json --deployment-id mip26-5101-rsk-mainnet"
   },
   "lint-staged": {
     "*.{ts,tsx,js,cjs,mjs}": [

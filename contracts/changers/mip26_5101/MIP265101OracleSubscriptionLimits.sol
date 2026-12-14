@@ -29,12 +29,12 @@ interface IRoundManagerLimits {
 }
 
 /**
- * @title OracleSubscriptionLimits
+ * @title MIP265101OracleSubscriptionLimits
  * @notice Upgrades OracleManager, BTC/USD CoinPairPrice, RIF/USD CoinPairPrice, and TasksRunner
  *         to enforce global top-N oracle registration, quorum-toggle withdrawal protection,
  *         and governed subscription/round limits.
  */
-contract OracleSubscriptionLimits is IChangeContract {
+contract MIP265101OracleSubscriptionLimits is IChangeContract {
   address public immutable oracleManagerProxy;
   address public immutable btcUsdCoinPair;
   address public immutable rifUsdCoinPair;

@@ -3,7 +3,7 @@ pragma solidity 0.8.24;
 
 import { Test } from "forge-std/Test.sol";
 import { IERC20 } from "@openzeppelin/contracts/token/ERC20/IERC20.sol";
-import { OracleSubscriptionLimits, IOracleSubscriptionUpgradeDelegator } from "../changers/oracle_subscription_limits/OracleSubscriptionLimits.sol";
+import { MIP265101OracleSubscriptionLimits, IOracleSubscriptionUpgradeDelegator } from "../changers/mip26_5101/MIP265101OracleSubscriptionLimits.sol";
 import { OracleTestHelper, IOracleCheats } from "./helpers/OracleTestHelper.sol";
 import { IChangeContract } from "../interfaces/IChangeContract.sol";
 import { IGovernor } from "../interfaces/IGovernor.sol";
@@ -139,12 +139,12 @@ interface IGovernorOwnerProbe {
 }
 
 /**
- * @notice Fork tests verifying OracleSubscriptionLimits against real RSK mainnet proxies and governance:
+ * @notice Fork tests verifying MIP265101OracleSubscriptionLimits against real RSK mainnet proxies and governance:
  *         - Storage-slot preservation across all 4 proxy upgrades
  *         - Normal V3/V4 price publications on BTC/USD & RIF/USD and TasksRunner execution
  *         - New global eligibleOracles competition, 1-day grace period, re-entry, and governance guards
  */
-contract OracleSubscriptionLimitsForkTest is Test, OracleTestHelper {
+contract MIP265101OracleSubscriptionLimitsForkTest is Test, OracleTestHelper {
   event OracleAutoUnsubscribed(
     address oracleOwnerAddr,
     bytes32 coinPair,
@@ -172,40 +172,29 @@ contract OracleSubscriptionLimitsForkTest is Test, OracleTestHelper {
   address internal newOracleManagerImpl;
   address internal newCoinPairPriceImpl;
   address internal newTasksRunnerImpl;
-  OracleSubscriptionLimits internal changer;
+  MIP265101OracleSubscriptionLimits internal changer;
 
   function setUp() public {
     vm.createSelectFork(vm.envOr("RSK_MAINNET_RPC_URL", string("https://public-node.rsk.co")));
 
-    string memory params = vm.readFile(
-      "./ignition/modules/OracleSubscriptionLimits/parameters/rskMainnet.json"
-    );
-    oracleManagerProxy = vm.parseJsonAddress(
-      params,
-      ".OracleSubscriptionLimitsModule.oracleManagerProxy"
-    );
-    btcUsdCoinPair = vm.parseJsonAddress(params, ".OracleSubscriptionLimitsModule.btcUsdCoinPair");
-    rifUsdCoinPair = vm.parseJsonAddress(params, ".OracleSubscriptionLimitsModule.rifUsdCoinPair");
-    tasksRunner = vm.parseJsonAddress(params, ".OracleSubscriptionLimitsModule.tasksRunner");
+    string memory params = vm.readFile("./ignition/modules/MIP26-5101/parameters/rskMainnet.json");
+    oracleManagerProxy = vm.parseJsonAddress(params, ".MIP265101Module.oracleManagerProxy");
+    btcUsdCoinPair = vm.parseJsonAddress(params, ".MIP265101Module.btcUsdCoinPair");
+    rifUsdCoinPair = vm.parseJsonAddress(params, ".MIP265101Module.rifUsdCoinPair");
+    tasksRunner = vm.parseJsonAddress(params, ".MIP265101Module.tasksRunner");
     upgradeDelegator = IOracleSubscriptionUpgradeDelegator(
-      vm.parseJsonAddress(params, ".OracleSubscriptionLimitsModule.upgradeDelegatorOracle")
+      vm.parseJsonAddress(params, ".MIP265101Module.upgradeDelegatorOracle")
     );
 
     minCPSubscriptionStake = vm.parseUint(
-      vm.parseJsonString(params, ".OracleSubscriptionLimitsModule.minCPSubscriptionStake")
+      vm.parseJsonString(params, ".MIP265101Module.minCPSubscriptionStake")
     );
-    maxEligibleOracles = vm.parseJsonUint(
-      params,
-      ".OracleSubscriptionLimitsModule.maxEligibleOracles"
-    );
+    maxEligibleOracles = vm.parseJsonUint(params, ".MIP265101Module.maxEligibleOracles");
     maxSubscribedOraclesPerRound = vm.parseJsonUint(
       params,
-      ".OracleSubscriptionLimitsModule.maxSubscribedOraclesPerRound"
+      ".MIP265101Module.maxSubscribedOraclesPerRound"
     );
-    maxMissedSigRounds = vm.parseJsonUint(
-      params,
-      ".OracleSubscriptionLimitsModule.maxMissedSigRounds"
-    );
+    maxMissedSigRounds = vm.parseJsonUint(params, ".MIP265101Module.maxMissedSigRounds");
 
     governor = IGovernor(IOracleManagerProbe(oracleManagerProxy).governor());
 
@@ -734,7 +723,7 @@ contract OracleSubscriptionLimitsForkTest is Test, OracleTestHelper {
     // 1. Deploy a changer that raises minCPSubscriptionStake above the live mainnet value
     uint256 oldMinStake = om.getMinCPSubscriptionStake();
     minCPSubscriptionStake = oldMinStake * 2;
-    OracleSubscriptionLimits strictChanger = _deployChanger();
+    MIP265101OracleSubscriptionLimits strictChanger = _deployChanger();
 
     // 2. Front-runner registers with OLD stake (< raisedMinStake) and subscribes to all 3 feeds
     //    right before execute()
@@ -887,9 +876,9 @@ contract OracleSubscriptionLimitsForkTest is Test, OracleTestHelper {
     );
   }
 
-  function _deployChanger() internal returns (OracleSubscriptionLimits) {
+  function _deployChanger() internal returns (MIP265101OracleSubscriptionLimits) {
     return
-      new OracleSubscriptionLimits(
+      new MIP265101OracleSubscriptionLimits(
         oracleManagerProxy,
         btcUsdCoinPair,
         rifUsdCoinPair,

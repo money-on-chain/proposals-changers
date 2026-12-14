@@ -1,7 +1,7 @@
 import { buildModule } from "@nomicfoundation/hardhat-ignition/modules";
 import { batchModule } from "ignition-utils";
 
-const OracleSubscriptionLimitsModule = buildModule("OracleSubscriptionLimitsModule", (m) => {
+const MIP265101Module = buildModule("MIP265101Module", (m) => {
   const oracleManagerProxy = m.getParameter("oracleManagerProxy");
   const btcUsdCoinPair = m.getParameter("btcUsdCoinPair");
   const rifUsdCoinPair = m.getParameter("rifUsdCoinPair");
@@ -31,7 +31,7 @@ const OracleSubscriptionLimitsModule = buildModule("OracleSubscriptionLimitsModu
     },
   );
 
-  const changer = m.contract("OracleSubscriptionLimits", [
+  const changer = m.contract("MIP265101OracleSubscriptionLimits", [
     oracleManagerProxy,
     btcUsdCoinPair,
     rifUsdCoinPair,
@@ -54,4 +54,4 @@ const OracleSubscriptionLimitsModule = buildModule("OracleSubscriptionLimitsModu
   };
 });
 
-export default batchModule(OracleSubscriptionLimitsModule);
+export default batchModule(MIP265101Module);

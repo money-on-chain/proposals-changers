@@ -1,5 +1,5 @@
 {
-  "OracleSubscriptionLimitsModule": {
+  "MIP265101Module": {
     "oracleManagerProxy": "0x493eefbB8F0a22f85708c0C890E7B531E61A7018",
     "btcUsdCoinPair": "0x39192498FcF1dBE11653040bB49308E09A1056AC",
     "rifUsdCoinPair": "0x45Eda601198Db28413fa7653300C52d5E4Db9b8b",
