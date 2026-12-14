@@ -12,7 +12,6 @@ const OracleSubscriptionLimitsModule = buildModule("OracleSubscriptionLimitsModu
   const maxEligibleOracles = m.getParameter("maxEligibleOracles");
   const maxSubscribedOraclesPerRound = m.getParameter("maxSubscribedOraclesPerRound");
   const maxMissedSigRounds = m.getParameter("maxMissedSigRounds");
-  const initialEligibleOracles = m.getParameter("initialEligibleOracles", []);
 
   const oracleManagerImplementation = m.contract("DeployableOracleManager", [], {
     id: "OracleManagerImplementation",
@@ -45,7 +44,6 @@ const OracleSubscriptionLimitsModule = buildModule("OracleSubscriptionLimitsModu
     maxEligibleOracles,
     maxSubscribedOraclesPerRound,
     maxMissedSigRounds,
-    initialEligibleOracles,
   ]);
 
   return {

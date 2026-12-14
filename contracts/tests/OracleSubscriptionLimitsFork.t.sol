@@ -168,7 +168,6 @@ contract OracleSubscriptionLimitsForkTest is Test, OracleTestHelper {
   uint256 internal maxEligibleOracles;
   uint256 internal maxSubscribedOraclesPerRound;
   uint256 internal maxMissedSigRounds;
-  address[] internal initialEligibleOracles;
 
   address internal newOracleManagerImpl;
   address internal newCoinPairPriceImpl;
@@ -199,10 +198,6 @@ contract OracleSubscriptionLimitsForkTest is Test, OracleTestHelper {
       params,
       ".OracleSubscriptionLimitsModule.maxEligibleOracles"
     );
-    initialEligibleOracles = vm.parseJsonAddressArray(
-      params,
-      ".OracleSubscriptionLimitsModule.initialEligibleOracles"
-    );
     maxSubscribedOraclesPerRound = vm.parseJsonUint(
       params,
       ".OracleSubscriptionLimitsModule.maxSubscribedOraclesPerRound"
@@ -211,24 +206,6 @@ contract OracleSubscriptionLimitsForkTest is Test, OracleTestHelper {
       params,
       ".OracleSubscriptionLimitsModule.maxMissedSigRounds"
     );
-
-    // If parameters file still has empty placeholder, populate from currently subscribed mainnet
-    // oracles that meet minCPSubscriptionStake
-    if (initialEligibleOracles.length == 0) {
-      IOracleManagerProbe om = IOracleManagerProbe(oracleManagerProxy);
-      uint256 regLen = om.getRegisteredOraclesLen();
-      for (uint256 i = 0; i < regLen && initialEligibleOracles.length < maxEligibleOracles; i++) {
-        (address owner, , ) = om.getRegisteredOracleAtIndex(i);
-        if (
-          om.getStake(owner) >= minCPSubscriptionStake &&
-          (ICoinPairProbe(btcUsdCoinPair).isSubscribed(owner) ||
-            ICoinPairProbe(rifUsdCoinPair).isSubscribed(owner) ||
-            ITasksRunnerProbe(tasksRunner).isSubscribed(owner))
-        ) {
-          initialEligibleOracles.push(owner);
-        }
-      }
-    }
 
     governor = IGovernor(IOracleManagerProbe(oracleManagerProxy).governor());
 
@@ -285,13 +262,25 @@ contract OracleSubscriptionLimitsForkTest is Test, OracleTestHelper {
     _assertSubscriberPruningIntegrity(rifUsdCoinPair, snap.rifSubsBefore);
     _assertSubscriberPruningIntegrity(tasksRunner, snap.tasksSubsBefore);
 
-    // 3. Verify intended configuration updates on OracleManager.
+    // 3. Verify intended configuration updates on OracleManager and descending stake order.
     IOracleManagerProbe om = IOracleManagerProbe(oracleManagerProxy);
+    address[] memory storedInitial = changer.getInitialEligibleOracles();
+    address[] memory computedInitial = changer.computeInitialEligibleOracles();
+    assertGt(storedInitial.length, 0, "auto-populated initialEligibleOracles empty");
+    assertEq(storedInitial.length, computedInitial.length, "computed vs stored len mismatch");
     assertEq(om.getMinCPSubscriptionStake(), minCPSubscriptionStake, "minCPSubscriptionStake");
     assertEq(om.getMaxEligibleOracles(), maxEligibleOracles, "maxEligibleOracles");
-    assertEq(om.getEligibleOraclesLen(), initialEligibleOracles.length, "eligibleOracles len");
-    for (uint256 i = 0; i < initialEligibleOracles.length; i++) {
-      assertTrue(om.isEligibleOracle(initialEligibleOracles[i]), "initial eligible missing");
+    assertEq(om.getEligibleOraclesLen(), storedInitial.length, "eligibleOracles len");
+    for (uint256 i = 0; i < storedInitial.length; i++) {
+      assertEq(storedInitial[i], computedInitial[i], "computed vs stored entry mismatch");
+      assertTrue(om.isEligibleOracle(storedInitial[i]), "initial eligible missing");
+      if (i > 0) {
+        assertGe(
+          om.getStake(storedInitial[i - 1]),
+          om.getStake(storedInitial[i]),
+          "initialEligibleOracles must be sorted descending by stake"
+        );
+      }
     }
 
     // 4. Verify intended configuration updates on CoinPairs and TasksRunner.
@@ -344,7 +333,7 @@ contract OracleSubscriptionLimitsForkTest is Test, OracleTestHelper {
     om.setMaxEligibleOracles(5);
 
     vm.expectRevert("not_authorized_changer");
-    om.setEligibleOracles(initialEligibleOracles);
+    om.setEligibleOracles(storedInitial);
 
     vm.expectRevert("not_authorized_changer");
     ICoinPairProbe(btcUsdCoinPair).setMaxSubscribedOraclesPerRound(5);
@@ -761,17 +750,50 @@ contract OracleSubscriptionLimitsForkTest is Test, OracleTestHelper {
 
     assertTrue(ICoinPairProbe(btcUsdCoinPair).isSubscribed(frontRunner), "frontRunner subscribed");
 
-    // 3. An oracle from initialEligibleOracles withdraws all stake right before execute()
-    address withdrawingOracle = initialEligibleOracles[0];
+    // 3. A legitimate high-stake oracle joins before execute(): computeInitialEligibleOracles()
+    //    previews it (while excluding frontRunner) and permissionless refreshInitialEligibleOracles()
+    //    updates the stored list.
+    address highStakeJoiner = vm.addr(0x600D);
+    address highStakeJoinerSigner = vm.addr(0x600E);
+    _fundAndDeposit(mocToken, staking, highStakeJoiner, minCPSubscriptionStake + 10_000 ether);
+    vm.startPrank(highStakeJoiner);
+    staking.registerOracle(highStakeJoinerSigner, "legit-joiner.io");
+    staking.subscribeToCoinPair(btcPair);
+    vm.stopPrank();
+
+    address[] memory previewed = strictChanger.computeInitialEligibleOracles();
+    assertTrue(
+      _containsAddress(previewed, highStakeJoiner),
+      "preview must include highStakeJoiner"
+    );
+    assertFalse(_containsAddress(previewed, frontRunner), "preview must exclude frontRunner");
+
+    // Permissionless refresh called by an unrelated account updates stored initialEligibleOracles
+    vm.prank(vm.addr(0x9999));
+    strictChanger.refreshInitialEligibleOracles();
+    address[] memory refreshed = strictChanger.getInitialEligibleOracles();
+    assertTrue(
+      _containsAddress(refreshed, highStakeJoiner),
+      "refreshed list must include highStakeJoiner"
+    );
+    assertFalse(
+      _containsAddress(refreshed, frontRunner),
+      "refreshed list must exclude frontRunner"
+    );
+
+    // 4. An oracle already in refreshed initialEligibleOracles withdraws all stake right before execute()
+    address withdrawingOracle = refreshed[0] == highStakeJoiner ? refreshed[1] : refreshed[0];
     uint256 withdrawingStake = om.getStake(withdrawingOracle);
     vm.prank(withdrawingOracle);
     staking.withdraw(withdrawingStake);
 
-    // 4. Execute changer: must NOT revert, and must prune both frontRunner and withdrawingOracle
+    // 5. Execute changer: must NOT revert, must include highStakeJoiner, and must prune both
+    //    frontRunner and withdrawingOracle
     address govOwner = IGovernorOwnerProbe(address(governor)).owner();
     vm.prank(govOwner);
     governor.executeChange(IChangeContract(address(strictChanger)));
 
+    assertTrue(om.isEligibleOracle(highStakeJoiner), "highStakeJoiner must be eligible");
     assertFalse(om.isEligibleOracle(frontRunner), "frontRunner must not be eligible");
     assertFalse(
       ICoinPairProbe(btcUsdCoinPair).isSubscribed(frontRunner),
@@ -879,9 +901,15 @@ contract OracleSubscriptionLimitsForkTest is Test, OracleTestHelper {
         minCPSubscriptionStake,
         maxEligibleOracles,
         maxSubscribedOraclesPerRound,
-        maxMissedSigRounds,
-        initialEligibleOracles
+        maxMissedSigRounds
       );
+  }
+
+  function _containsAddress(address[] memory arr, address target) internal pure returns (bool) {
+    for (uint256 i = 0; i < arr.length; i++) {
+      if (arr[i] == target) return true;
+    }
+    return false;
   }
 
   function _executeChanger() internal {

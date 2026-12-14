@@ -36,14 +36,12 @@ Additionally, an oracle that subscribes mid-round and immediately withdraws belo
 
 Through the `OracleSubscriptionLimits` changer contract (configured via Ignition parameters for `rskMainnet` and `rskTestnet`):
 
-- Updates `minCPSubscriptionStake`, `maxEligibleOracles`, and `eligibleOracles` on `OracleManager`.
+- Updates `minCPSubscriptionStake`, `maxEligibleOracles`, and `eligibleOracles` on `OracleManager`. The `initialEligibleOracles` list is automatically populated in the changer constructor from the union of currently subscribed oracles across `BTC/USD`, `RIF/USD`, and `TasksRunner` meeting `minCPSubscriptionStake` (top `maxEligibleOracles` by stake), can be previewed via `computeInitialEligibleOracles()`, and can be permissionlessly refreshed prior to execution via `refreshInitialEligibleOracles()`.
 - Updates `maxSubscribedOraclesPerRound` and `maxMissedSigRounds` (set to `3` rounds) on `BTC/USD`, `RIF/USD`, and `TasksRunner`, and caches `minOraclesPerRound` locally on `BTC/USD` and `RIF/USD`.
+- Automatically prunes any subscriber across the 3 feeds that is not in `eligibleOracles` or has stake below `minCPSubscriptionStake` at execution time.
 
 > [!WARNING]
-> Before finalizing and executing this proposal, verify both:
->
-> 1. The `initialEligibleOracles` list fits within `maxEligibleOracles` and includes all currently active oracles that should remain eligible.
-> 2. No currently subscribed oracle has stake below the new `minCPSubscriptionStake` (raising `minCPSubscriptionStake` does not retroactively unsubscribe or exclude already-subscribed oracles from future rounds).
+> Before executing this proposal, preview `computeInitialEligibleOracles()` and call `refreshInitialEligibleOracles()` if any legitimate oracle joined or left between deployment and execution.
 
 ## Expected Outcome
 

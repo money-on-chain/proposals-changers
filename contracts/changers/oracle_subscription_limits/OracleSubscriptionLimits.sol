@@ -51,13 +51,15 @@ contract OracleSubscriptionLimits is IChangeContract {
   uint256 public immutable maxMissedSigRounds;
   address[] public initialEligibleOracles;
 
+  event InitialEligibleOraclesRefreshed(address[] eligibleOracles);
+
   /**
-   * @notice Before deploying/executing, verify both:
-   *         1. The initial eligible oracles list fits within `maxEligibleOracles_` and includes
-   *            all currently active oracles that should remain eligible.
-   *         2. No currently subscribed oracle has stake below the new `minCPSubscriptionStake_`
-   *            (raising `minCPSubscriptionStake` does not retroactively unsubscribe or exclude
-   *            already-subscribed oracles from future rounds).
+   * @notice Populates `initialEligibleOracles` automatically in the constructor from the union
+   *         of currently subscribed oracles across BTC/USD, RIF/USD, and TasksRunner that are
+   *         registered and meet `minCPSubscriptionStake_`, keeping the top `maxEligibleOracles_`
+   *         by stake. Anyone can inspect the current candidate list via
+   *         `computeInitialEligibleOracles()` and refresh the stored list via
+   *         `refreshInitialEligibleOracles()` prior to execution.
    * @param oracleManagerProxy_ OracleManager proxy address.
    * @param btcUsdCoinPair_ BTC/USD CoinPairPrice proxy address.
    * @param rifUsdCoinPair_ RIF/USD CoinPairPrice proxy address.
@@ -70,7 +72,6 @@ contract OracleSubscriptionLimits is IChangeContract {
    * @param maxEligibleOracles_ New global maximum number of eligible oracles (must be > 0).
    * @param maxSubscribedOraclesPerRound_ Max subscribed oracles per round applied to all 3 feeds.
    * @param maxMissedSigRounds_ Max consecutive rounds without valid signatures before auto-unsubscribe (applied to all 3 feeds).
-   * @param initialEligibleOracles_ Registered oracle owner addresses to initialize eligibleOracles with.
    */
   constructor(
     address oracleManagerProxy_,
@@ -84,8 +85,7 @@ contract OracleSubscriptionLimits is IChangeContract {
     uint256 minCPSubscriptionStake_,
     uint256 maxEligibleOracles_,
     uint256 maxSubscribedOraclesPerRound_,
-    uint256 maxMissedSigRounds_,
-    address[] memory initialEligibleOracles_
+    uint256 maxMissedSigRounds_
   ) {
     require(oracleManagerProxy_ != address(0), "Invalid OracleManager");
     require(btcUsdCoinPair_ != address(0), "Invalid BTC/USD coin pair");
@@ -105,10 +105,6 @@ contract OracleSubscriptionLimits is IChangeContract {
     require(minCPSubscriptionStake_ > 0, "Invalid min subscription stake");
     require(maxEligibleOracles_ > 0, "Invalid max eligible oracles");
     require(maxSubscribedOraclesPerRound_ > 0, "Invalid max subscribed oracles");
-    require(
-      initialEligibleOracles_.length <= maxEligibleOracles_,
-      "Too many initial eligible oracles"
-    );
 
     oracleManagerProxy = oracleManagerProxy_;
     btcUsdCoinPair = btcUsdCoinPair_;
@@ -124,10 +120,69 @@ contract OracleSubscriptionLimits is IChangeContract {
     maxEligibleOracles = maxEligibleOracles_;
     maxSubscribedOraclesPerRound = maxSubscribedOraclesPerRound_;
     maxMissedSigRounds = maxMissedSigRounds_;
-    for (uint256 i = 0; i < initialEligibleOracles_.length; i++) {
-      require(initialEligibleOracles_[i] != address(0), "Invalid eligible oracle");
-      initialEligibleOracles.push(initialEligibleOracles_[i]);
+
+    refreshInitialEligibleOracles();
+  }
+
+  /**
+   * @notice Returns the currently stored `initialEligibleOracles` array.
+   */
+  function getInitialEligibleOracles() external view returns (address[] memory) {
+    return initialEligibleOracles;
+  }
+
+  /**
+   * @notice Computes the top `maxEligibleOracles` by stake from the union of currently
+   *         subscribed oracles across BTC/USD, RIF/USD, and TasksRunner that are registered
+   *         and have stake >= `minCPSubscriptionStake`.
+   */
+  function computeInitialEligibleOracles() public view returns (address[] memory eligible) {
+    IOracleManagerLimits om = IOracleManagerLimits(oracleManagerProxy);
+    uint256 btcLen = IRoundManagerLimits(btcUsdCoinPair).getSubscribedOraclesLen();
+    uint256 rifLen = IRoundManagerLimits(rifUsdCoinPair).getSubscribedOraclesLen();
+    uint256 trLen = IRoundManagerLimits(tasksRunner).getSubscribedOraclesLen();
+    uint256 maxCandidates = btcLen + rifLen + trLen;
+
+    address[] memory candidates = new address[](maxCandidates);
+    uint256[] memory stakes = new uint256[](maxCandidates);
+    uint256 count = 0;
+
+    count = _collectFeedCandidates(om, btcUsdCoinPair, btcLen, candidates, stakes, count);
+    count = _collectFeedCandidates(om, rifUsdCoinPair, rifLen, candidates, stakes, count);
+    count = _collectFeedCandidates(om, tasksRunner, trLen, candidates, stakes, count);
+
+    // Sort descending by stake (stable insertion sort preserves discovery order on ties).
+    for (uint256 i = 1; i < count; i++) {
+      address keyAddr = candidates[i];
+      uint256 keyStake = stakes[i];
+      uint256 j = i;
+      while (j > 0 && stakes[j - 1] < keyStake) {
+        candidates[j] = candidates[j - 1];
+        stakes[j] = stakes[j - 1];
+        j--;
+      }
+      candidates[j] = keyAddr;
+      stakes[j] = keyStake;
     }
+
+    uint256 resultLen = count < maxEligibleOracles ? count : maxEligibleOracles;
+    eligible = new address[](resultLen);
+    for (uint256 i = 0; i < resultLen; i++) {
+      eligible[i] = candidates[i];
+    }
+  }
+
+  /**
+   * @notice Permissionlessly refreshes the stored `initialEligibleOracles` list using
+   *         `computeInitialEligibleOracles()`.
+   */
+  function refreshInitialEligibleOracles() public {
+    address[] memory computed = computeInitialEligibleOracles();
+    delete initialEligibleOracles;
+    for (uint256 i = 0; i < computed.length; i++) {
+      initialEligibleOracles.push(computed[i]);
+    }
+    emit InitialEligibleOraclesRefreshed(computed);
   }
 
   function execute() external override {
@@ -170,6 +225,34 @@ contract OracleSubscriptionLimits is IChangeContract {
     IRoundManagerLimits(rifUsdCoinPair).setMinOraclesPerRound(
       IRoundManagerLimits(rifUsdCoinPair).getMinOraclesPerRound()
     );
+  }
+
+  function _collectFeedCandidates(
+    IOracleManagerLimits om,
+    address feed,
+    uint256 feedLen,
+    address[] memory candidates,
+    uint256[] memory stakes,
+    uint256 count
+  ) internal view returns (uint256) {
+    for (uint256 i = 0; i < feedLen; i++) {
+      address owner = IRoundManagerLimits(feed).getSubscribedOracleAtIndex(i);
+      bool seen = false;
+      for (uint256 j = 0; j < count; j++) {
+        if (candidates[j] == owner) {
+          seen = true;
+          break;
+        }
+      }
+      if (seen) continue;
+      if (!om.isOracleRegistered(owner)) continue;
+      uint256 stake = om.getStake(owner);
+      if (stake < minCPSubscriptionStake) continue;
+      candidates[count] = owner;
+      stakes[count] = stake;
+      count++;
+    }
+    return count;
   }
 
   function _filterValidInitialEligibleOracles(

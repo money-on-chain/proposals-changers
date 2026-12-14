@@ -8,7 +8,6 @@
     "minCPSubscriptionStake": "1000000000000000000000",
     "maxEligibleOracles": 15,
     "maxSubscribedOraclesPerRound": 12,
-    "maxMissedSigRounds": 3,
-    "initialEligibleOracles": []
+    "maxMissedSigRounds": 3
   }
 }
