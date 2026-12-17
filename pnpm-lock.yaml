@@ -12,8 +12,8 @@ importers:
         specifier: git+ssh://git@github.com/money-on-chain/MoC-Flow.git#v3.0.5
         version: '@moneyonchain/flow@git+ssh://git@github.com/money-on-chain/MoC-Flow.git#d61fc642f792b1996485a2e43027b8a7a7e1bb14(@moneyonchain/periphery@https://codeload.github.com/money-on-chain/MoC-Periphery/tar.gz/b035865cebae53c3835572eda84f9e98028b7a14)'
       '@moc/lending':
-        specifier: git+ssh://git@github.com/money-on-chain/lending-and-borrowing-sc.git#v3.0.20
-        version: lending-and-borrowing-sc@git+ssh://git@github.com/money-on-chain/lending-and-borrowing-sc.git#2e8a5a4910a5d6494a37382ab8a6d8da464046ef
+        specifier: git+ssh://git@github.com/money-on-chain/lending-and-borrowing-sc.git#v3.0.21
+        version: lending-and-borrowing-sc@git+ssh://git@github.com/money-on-chain/lending-and-borrowing-sc.git#6f7c9e41884225d4d867aabe69e064332c209672
       '@moc/main':
         specifier: git+ssh://git@github.com/money-on-chain/main-sc-protocol-v2.git#v3.0.9
         version: main-sc-protocol-v2@git+ssh://git@github.com/money-on-chain/main-sc-protocol-v2.git#808fae8dba59c793d490b0b3668fbeb23c773c9b(hardhat@3.9.0)
@@ -3183,9 +3183,9 @@ packages:
     resolution: {integrity: sha512-KvNT4XqAMzdcL6ka6Tl3i2lYeFDgXNCuIX+xNx6ZMVR1dFq+idXd9FLKNMOIx0t9mJ9/HudyX4oZWXZQ0UJHeg==}
     engines: {node: '>=14.16'}
 
-  lending-and-borrowing-sc@git+ssh://git@github.com/money-on-chain/lending-and-borrowing-sc.git#2e8a5a4910a5d6494a37382ab8a6d8da464046ef:
-    resolution: {commit: 2e8a5a4910a5d6494a37382ab8a6d8da464046ef, repo: git@github.com:money-on-chain/lending-and-borrowing-sc.git, type: git}
-    version: 3.0.20
+  lending-and-borrowing-sc@git+ssh://git@github.com/money-on-chain/lending-and-borrowing-sc.git#6f7c9e41884225d4d867aabe69e064332c209672:
+    resolution: {commit: 6f7c9e41884225d4d867aabe69e064332c209672, repo: git@github.com:money-on-chain/lending-and-borrowing-sc.git, type: git}
+    version: 3.0.21
 
   leven@2.1.0:
     resolution: {integrity: sha512-nvVPLpIHUxCUoRLrFqTgSxXJ614d8AgQoWl7zPe/2VadE8+1dpU3LBhowRuBAcuwruWtOdD8oYC9jDNJjXDPyA==}
@@ -8872,7 +8872,7 @@ snapshots:
     dependencies:
       package-json: 8.1.1
 
-  lending-and-borrowing-sc@git+ssh://git@github.com/money-on-chain/lending-and-borrowing-sc.git#2e8a5a4910a5d6494a37382ab8a6d8da464046ef: {}
+  lending-and-borrowing-sc@git+ssh://git@github.com/money-on-chain/lending-and-borrowing-sc.git#6f7c9e41884225d4d867aabe69e064332c209672: {}
 
   leven@2.1.0: {}
 
