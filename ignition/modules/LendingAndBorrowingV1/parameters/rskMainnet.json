@@ -44,7 +44,7 @@
     "mocSwapperExchangeMultiHop": "0x24122d7FF0EF57C18e5C333E2c7bD863e4F23c73",
     "mocFeeFlowProxyAdmin": "0x1a1824F39d79937Dcb80c9D9938Ae77E431c2Def",
     "mocFeeFlowThreshold": "300000000000000000000",
-    "mocFeeFlowMimLabs": "0x42E29760D05CfB229D4075C75238Ec82Fb94fd59",
+    "mocFeeFlowMimLabs": "0x4905F643Db489d9561617638d31875b6bfF79077",
     "docToMocReverseAuction": "0x883e3433c236Abd3c301FFc9B59EA478C0C21c9a",
     "mocFeeFlowSplitDocToRbtc": "500000000000000000",
     "mocFeeFlowSplitMimLabs": "250000000000000000",

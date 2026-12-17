@@ -181,7 +181,7 @@ contract LendingAndBorrowingV1ForkTest is Test {
 
   function setUp() public {
     string memory defaultRpcUrl = "https://public-node.rsk.co";
-    uint256 forkBlock = 9265000;
+    uint256 forkBlock = 9504400;
     string memory rpcUrl = vm.envOr("RSK_MAINNET_RPC_URL", defaultRpcUrl);
     vm.createSelectFork(rpcUrl, forkBlock);
 
@@ -628,9 +628,6 @@ contract LendingAndBorrowingV1ForkTest is Test {
   }
 
   function testFork_DocToMocMultiHopPathExists() public {
-    // TODO: Enable when the upcoming changer configures DOC -> MOC on the new multihop swapper.
-    vm.skip(true);
-
     IMocSwapperV3MultiHopProbe swapper = IMocSwapperV3MultiHopProbe(mocSwapperExchangeMultiHop);
     assertGt(
       swapper.encodedPaths(docToken, mocToken).length,
@@ -703,10 +700,9 @@ contract LendingAndBorrowingV1ForkTest is Test {
       "getBitProInterestAddress() should be bufferCoinbaseProxy"
     );
 
-    // ── 2. Advance blocks until BitPro interest payment is enabled ─────
+    // ── 2. Advance time until BitPro interest payment is enabled ───────
     IMoCStorageProbe mocStorage = IMoCStorageProbe(mocV1);
-    uint256 span = mocStorage.getBitProInterestBlockSpan();
-    vm.roll(block.number + span + 1);
+    vm.warp(block.timestamp + 7 days + 1);
     assertTrue(mocStorage.isBitProInterestEnabled(), "BitPro interest should be enabled");
 
     // ── 3. payBitProHoldersInterestPayment() → RBTC to bufferCoinbaseProxy

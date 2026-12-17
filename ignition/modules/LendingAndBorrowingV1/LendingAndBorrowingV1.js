@@ -1,6 +1,7 @@
 import { buildModule } from "@nomicfoundation/hardhat-ignition/modules";
+import { batchModule } from "ignition-utils";
 
-export default buildModule("LendingAndBorrowingV1Module", (m) => {
+const LendingAndBorrowingV1Module = buildModule("LendingAndBorrowingV1Module", (m) => {
   // ─── Shared addresses ───────────────────────────────────────────────────────
   const governor = m.getParameter("governor");
   const pauser = m.getParameter("pauser");
@@ -638,3 +639,5 @@ export default buildModule("LendingAndBorrowingV1Module", (m) => {
     changer,
   };
 });
+
+export default batchModule(LendingAndBorrowingV1Module);
