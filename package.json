@@ -92,12 +92,25 @@
     "count:set-oracle-address": "node scripts/oracles/count_set_oracle_address.js",
     "validate:proposals": "node scripts/proposals/validate-proposals.mjs",
     "deploy:testnet:mip26-4301:ignition": "npx hardhat --network rskTestnet --build-profile default ignition deploy ignition/modules/MIP26-4301/MIP26-4301.js --parameters ignition/modules/MIP26-4301/parameters/rskTestnet.json --deployment-id mip26-4301-rsk-testnet",
-    "deploy:mainnet:mip26-4301:ignition": "npx hardhat --network rskMainnet --build-profile default ignition deploy ignition/modules/MIP26-4301/MIP26-4301.js --parameters ignition/modules/MIP26-4301/parameters/rskMainnet.json --deployment-id mip26-4301-rsk-mainnet"
+    "deploy:mainnet:mip26-4301:ignition": "npx hardhat --network rskMainnet --build-profile default ignition deploy ignition/modules/MIP26-4301/MIP26-4301.js --parameters ignition/modules/MIP26-4301/parameters/rskMainnet.json --deployment-id mip26-4301-rsk-mainnet",
+    "deploy:testnet:roc-governance:ignition": "npx hardhat --network rskTestnet --build-profile default ignition deploy ignition/modules/RocGovernance/RocGovernance.js --parameters ignition/modules/RocGovernance/parameters/rskTestnet.json --deployment-id roc-governance-rsk-testnet",
+    "deploy:mainnet:roc-governance:ignition": "npx hardhat --network rskMainnet --build-profile default ignition deploy ignition/modules/RocGovernance/RocGovernance.js --parameters ignition/modules/RocGovernance/parameters/rskMainnet.json --deployment-id roc-governance-rsk-mainnet",
+    "deploy:testnet:roc-governance-migration:ignition": "npx hardhat --network rskTestnet --build-profile default ignition deploy ignition/modules/RocGovernanceMigrationChanger/RocGovernanceMigrationChanger.js --parameters ignition/modules/RocGovernanceMigrationChanger/parameters/rskTestnet.json --deployment-id roc-governance-migration-rsk-testnet",
+    "deploy:mainnet:roc-governance-migration:ignition": "npx hardhat --network rskMainnet --build-profile default ignition deploy ignition/modules/RocGovernanceMigrationChanger/RocGovernanceMigrationChanger.js --parameters ignition/modules/RocGovernanceMigrationChanger/parameters/rskMainnet.json --deployment-id roc-governance-migration-rsk-mainnet",
+    "test:e2e:roc-governance-migration": "hardhat clean && hardhat compile --no-tests contracts/governance/RocProxyInitializationGuard.sol contracts/changers/roc_governance_migration/RocGovernanceMigrationChanger.sol contracts/mocks/RocGovernedRegistrySetUintChanger.sol contracts/mocks/MocVendorsSetMaxMarkupChanger.sol npm:@moc/main/contracts/governance/InterimGovernor.sol npm:@moc/periphery/contracts/MocToken.sol npm:@moc/voting/contracts/moc-governance/Governance/Governor.sol npm:@moc/voting/contracts/moc-governance/Upgradeability/UpgradeDelegator.sol npm:@moc/voting/contracts/GovernedRegistry.sol npm:@moc/voting/contracts/VotingMachine.sol npm:@moc/oracles/contracts/Supporters.sol npm:@moc/oracles/contracts/OracleManager.sol npm:@moc/oracles/contracts/DelayMachine.sol npm:@moc/oracles/contracts/Staking.sol npm:@openzeppelin/contracts/proxy/transparent/ProxyAdmin.sol npm:@openzeppelin/contracts/proxy/transparent/TransparentUpgradeableProxy.sol npm:@moc/main/contracts/tokens/MocRC20.sol npm:@moc/main/contracts/collateral/rc20/MocCARC20.sol npm:@moc/main/contracts/queue/MocQueue.sol npm:@moc/main/contracts/multiCollateral/MocMultiCollateralGuard.sol npm:@moc/roc/contracts/providers/DataProvider.sol && RUN_FORK_TESTS=true hardhat test mocha --no-compile --network rskMainnetFork test/rocGovernanceMigrationE2E.spec.js"
   },
   "lint-staged": {
-    "*.{ts,tsx,js,cjs,mjs}": ["eslint --fix --max-warnings=0", "prettier --write"],
-    "contracts/**/*.sol": ["prettier --write", "solhint --max-warnings=0"],
-    "*.{json,md,yml,yaml}": ["prettier --write"]
+    "*.{ts,tsx,js,cjs,mjs}": [
+      "eslint --fix --max-warnings=0",
+      "prettier --write"
+    ],
+    "contracts/**/*.sol": [
+      "prettier --write",
+      "solhint --max-warnings=0"
+    ],
+    "*.{json,md,yml,yaml}": [
+      "prettier --write"
+    ]
   },
   "overrides": {},
   "type": "module",
@@ -137,5 +150,11 @@
     },
     "./package.json": "./package.json"
   },
-  "files": ["config/solidity.js", "config/solidity.d.ts", "contracts", "ignition", "scripts"]
+  "files": [
+    "config/solidity.js",
+    "config/solidity.d.ts",
+    "contracts",
+    "ignition",
+    "scripts"
+  ]
 }
