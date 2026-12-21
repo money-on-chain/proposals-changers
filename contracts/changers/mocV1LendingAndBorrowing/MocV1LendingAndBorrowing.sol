@@ -39,8 +39,8 @@ interface ICommissionSplitter {
 
 struct TasksRunnerMigration {
   ITasksRunner tasksRunner;
-  address bufferFlushTask;
-  address bufferLiquidateTask;
+  address deprecatedInterestPaymentTask;
+  address bitProInterestAndDistributeTask;
   address tpInjectionTask;
   address feeFlowBufferFlushTask;
   address feeFlowBufferLiquidateTask;
@@ -70,11 +70,12 @@ struct LiquidationEngineRegistration {
 contract MocV1LendingAndBorrowing is IChangeContract {
   IMoCInrate public immutable mocInrateV1;
   uint256 public immutable newBitProRate;
+  uint256 public immutable bitProInterestTimeSpan;
   address payable public immutable newBitProInterestAddress;
 
   ITasksRunner public immutable tasksRunner;
-  address public immutable bufferFlushTask;
-  address public immutable bufferLiquidateTask;
+  address public immutable deprecatedInterestPaymentTask;
+  address public immutable bitProInterestAndDistributeTask;
   address public immutable tpInjectionTask;
   address public immutable feeFlowBufferFlushTask;
   address public immutable feeFlowBufferLiquidateTask;
@@ -107,6 +108,7 @@ contract MocV1LendingAndBorrowing is IChangeContract {
   constructor(
     IMoCInrate _mocInrateV1,
     uint256 _newBitProRate,
+    uint256 _bitProInterestTimeSpan,
     address payable _newBitProInterestAddress,
     TasksRunnerMigration memory _tasksRunnerMigration,
     LiquidationEngineRegistration memory _liquidationEngineRegistration,
@@ -121,10 +123,11 @@ contract MocV1LendingAndBorrowing is IChangeContract {
   ) {
     mocInrateV1 = _mocInrateV1;
     newBitProRate = _newBitProRate;
+    bitProInterestTimeSpan = _bitProInterestTimeSpan;
     newBitProInterestAddress = _newBitProInterestAddress;
     tasksRunner = _tasksRunnerMigration.tasksRunner;
-    bufferFlushTask = _tasksRunnerMigration.bufferFlushTask;
-    bufferLiquidateTask = _tasksRunnerMigration.bufferLiquidateTask;
+    deprecatedInterestPaymentTask = _tasksRunnerMigration.deprecatedInterestPaymentTask;
+    bitProInterestAndDistributeTask = _tasksRunnerMigration.bitProInterestAndDistributeTask;
     tpInjectionTask = _tasksRunnerMigration.tpInjectionTask;
     feeFlowBufferFlushTask = _tasksRunnerMigration.feeFlowBufferFlushTask;
     feeFlowBufferLiquidateTask = _tasksRunnerMigration.feeFlowBufferLiquidateTask;
@@ -149,13 +152,16 @@ contract MocV1LendingAndBorrowing is IChangeContract {
     ICommissionSplitter(deprecatedInterestRecipient).split();
     _removeSplitterTasks(deprecatedInterestRecipient);
 
-    // ── 1. Update BitPro rate and interest address on MoCInrate V1 ──────────
+    // ── 1. Update BitPro rate, time span, and interest address on MoCInrate V1
     mocInrateV1.setBitProRate(newBitProRate);
+    mocInrateV1.setBitProInterestTimeSpan(bitProInterestTimeSpan);
     mocInrateV1.setBitProInterestAddress(newBitProInterestAddress);
 
-    // ── 2. Register the recurring tasks in TasksRunner ────────────────────
-    tasksRunner.addTask(bufferFlushTask);
-    tasksRunner.addTask(bufferLiquidateTask);
+    // ── 2. Replace old BitPro interest task and register recurring tasks ──
+    if (deprecatedInterestPaymentTask != address(0)) {
+      tasksRunner.removeTask(deprecatedInterestPaymentTask);
+    }
+    tasksRunner.addTask(bitProInterestAndDistributeTask);
     tasksRunner.addTask(tpInjectionTask);
     tasksRunner.addTask(feeFlowBufferFlushTask);
     tasksRunner.addTask(feeFlowBufferLiquidateTask);
