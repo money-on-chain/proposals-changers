@@ -5,6 +5,7 @@ import { Test } from "forge-std/Test.sol";
 import { TransparentUpgradeableProxy } from "@openzeppelin/contracts/proxy/transparent/TransparentUpgradeableProxy.sol";
 
 import { MocV1LendingAndBorrowing, IMoCInrate, IMocSwapperMultihopV3, IDataProvider, ITasksRunner, IOracleManager, ICommissionSplitterTask, TasksRunnerMigration, LiquidationEngineRegistration } from "../changers/mocV1LendingAndBorrowing/MocV1LendingAndBorrowing.sol";
+import { TaskBitProInterestAndDistribute } from "../tasks/TaskBitProInterestAndDistribute.sol";
 import { IChangeContract } from "../interfaces/IChangeContract.sol";
 import { IGovernor } from "../interfaces/IGovernor.sol";
 import { MocReverseAuction } from "@moc/main/contracts/auxiliary/MocReverseAuction.sol";
@@ -22,6 +23,7 @@ interface IOwnableLike {
 
 interface IMoCInrateProbe {
   function getBitProRate() external view returns (uint256);
+  function bitProInterestTimeSpan() external view returns (uint256);
   function getBitProInterestAddress() external view returns (address payable);
 }
 
@@ -69,6 +71,22 @@ interface IOracleManagerProbe {
 }
 
 contract TaskMock {}
+
+contract LendingManagerMock {
+  bool public shouldRevert;
+  uint256 public triggerCount;
+  address public lastTpToken;
+
+  function setShouldRevert(bool shouldRevert_) external {
+    shouldRevert = shouldRevert_;
+  }
+
+  function triggerTPInjection(address tpToken_) external {
+    if (shouldRevert) revert("TP injection failed");
+    triggerCount++;
+    lastTpToken = tpToken_;
+  }
+}
 
 /**
  * @title LendingAndBorrowingV1ForkTest
@@ -139,8 +157,10 @@ contract LendingAndBorrowingV1ForkTest is Test {
   // Already deployed DOC/RBTC price provider on mainnet.
   address internal docToRbtcPriceProvider;
 
-  // Changer param
+  // Changer params
   uint256 internal newBitProRate;
+  uint256 internal bitProInterestTimeSpan;
+  address internal deprecatedInterestPaymentTask;
 
   // Swap path params
   address internal mocSwapperExchange;
@@ -165,8 +185,8 @@ contract LendingAndBorrowingV1ForkTest is Test {
   address internal docToWrbtcProvider;
   MocV1LendingAndBorrowing internal changer;
   ITasksRunner internal tasksRunner;
-  address internal bufferFlushTask;
-  address internal bufferLiquidateTask;
+  LendingManagerMock internal lendingManagerMock;
+  TaskBitProInterestAndDistribute internal bitProInterestAndDistributeTask;
   address internal tpInjectionTask;
   address internal feeFlowBufferFlushTask;
   address internal feeFlowBufferLiquidateTask;
@@ -181,7 +201,7 @@ contract LendingAndBorrowingV1ForkTest is Test {
 
   function setUp() public {
     string memory defaultRpcUrl = "https://public-node.rsk.co";
-    uint256 forkBlock = 9265000;
+    uint256 forkBlock = 9504400;
     string memory rpcUrl = vm.envOr("RSK_MAINNET_RPC_URL", defaultRpcUrl);
     vm.createSelectFork(rpcUrl, forkBlock);
 
@@ -359,8 +379,13 @@ contract LendingAndBorrowingV1ForkTest is Test {
 
     // ── Step 13: Deploy MocV1LendingAndBorrowing changer ───────────────
     tasksRunner = ITasksRunner(tasksRunnerAddress);
-    bufferFlushTask = address(new TaskMock());
-    bufferLiquidateTask = address(new TaskMock());
+    lendingManagerMock = new LendingManagerMock();
+    bitProInterestAndDistributeTask = new TaskBitProInterestAndDistribute(
+      mocV1,
+      bufferCoinbaseProxy,
+      address(lendingManagerMock),
+      docToken
+    );
     tpInjectionTask = address(new TaskMock());
     feeFlowBufferFlushTask = address(new TaskMock());
     feeFlowBufferLiquidateTask = address(new TaskMock());
@@ -370,11 +395,12 @@ contract LendingAndBorrowingV1ForkTest is Test {
     changer = new MocV1LendingAndBorrowing(
       IMoCInrate(mocInrateV1),
       newBitProRate,
+      bitProInterestTimeSpan,
       payable(bufferCoinbaseProxy),
       TasksRunnerMigration({
         tasksRunner: tasksRunner,
-        bufferFlushTask: bufferFlushTask,
-        bufferLiquidateTask: bufferLiquidateTask,
+        deprecatedInterestPaymentTask: deprecatedInterestPaymentTask,
+        bitProInterestAndDistributeTask: address(bitProInterestAndDistributeTask),
         tpInjectionTask: tpInjectionTask,
         feeFlowBufferFlushTask: feeFlowBufferFlushTask,
         feeFlowBufferLiquidateTask: feeFlowBufferLiquidateTask,
@@ -423,6 +449,11 @@ contract LendingAndBorrowingV1ForkTest is Test {
       "getBitProRate() should match newBitProRate after changer"
     );
     assertEq(
+      inrate.bitProInterestTimeSpan(),
+      bitProInterestTimeSpan,
+      "bitProInterestTimeSpan() should match bitProInterestTimeSpan after changer"
+    );
+    assertEq(
       inrate.getBitProInterestAddress(),
       bufferCoinbaseProxy,
       "getBitProInterestAddress() should point to bufferCoinbaseProxy after changer"
@@ -436,6 +467,10 @@ contract LendingAndBorrowingV1ForkTest is Test {
       0,
       "Expected deprecated BitPro interest tasks before migration"
     );
+    assertTrue(
+      _containsTask(deprecatedInterestPaymentTask),
+      "Expected deprecated TaskInterestPaymentV1 before migration"
+    );
 
     _executeChanger();
 
@@ -444,8 +479,14 @@ contract LendingAndBorrowingV1ForkTest is Test {
       0,
       "Deprecated BitPro interest splitter tasks should be removed"
     );
-    assertTrue(_containsTask(bufferFlushTask), "New buffer flush task missing");
-    assertTrue(_containsTask(bufferLiquidateTask), "New buffer liquidate task missing");
+    assertFalse(
+      _containsTask(deprecatedInterestPaymentTask),
+      "Deprecated TaskInterestPaymentV1 should be removed"
+    );
+    assertTrue(
+      _containsTask(address(bitProInterestAndDistributeTask)),
+      "New BitPro interest & distribute task missing"
+    );
     assertTrue(_containsTask(tpInjectionTask), "New TP injection task missing");
     assertTrue(_containsTask(feeFlowBufferFlushTask), "Fee flow flush task missing");
     assertTrue(_containsTask(feeFlowBufferLiquidateTask), "Fee flow liquidate task missing");
@@ -628,9 +669,6 @@ contract LendingAndBorrowingV1ForkTest is Test {
   }
 
   function testFork_DocToMocMultiHopPathExists() public {
-    // TODO: Enable when the upcoming changer configures DOC -> MOC on the new multihop swapper.
-    vm.skip(true);
-
     IMocSwapperV3MultiHopProbe swapper = IMocSwapperV3MultiHopProbe(mocSwapperExchangeMultiHop);
     assertGt(
       swapper.encodedPaths(docToken, mocToken).length,
@@ -696,65 +734,74 @@ contract LendingAndBorrowingV1ForkTest is Test {
   function testFork_EndToEnd_BitProInterestFlow() public {
     _executeChanger();
 
-    // ── 1. Verify interest address was updated ─────────────────────────
+    // ── 1. Verify interest address and daily timespan were updated ─────
     assertEq(
       IMoCInrateProbe(mocInrateV1).getBitProInterestAddress(),
       bufferCoinbaseProxy,
       "getBitProInterestAddress() should be bufferCoinbaseProxy"
     );
-
-    // ── 2. Advance blocks until BitPro interest payment is enabled ─────
-    IMoCStorageProbe mocStorage = IMoCStorageProbe(mocV1);
-    uint256 span = mocStorage.getBitProInterestBlockSpan();
-    vm.roll(block.number + span + 1);
-    assertTrue(mocStorage.isBitProInterestEnabled(), "BitPro interest should be enabled");
-
-    // ── 3. payBitProHoldersInterestPayment() → RBTC to bufferCoinbaseProxy
-    uint256 bufferBalanceBefore = address(bufferCoinbaseProxy).balance;
-    IMoCBasicOpsProbe(mocV1).payBitProHoldersInterestPayment();
-    uint256 bufferBalanceAfter = address(bufferCoinbaseProxy).balance;
-    assertGt(
-      bufferBalanceAfter,
-      bufferBalanceBefore,
-      "Buffer should have received RBTC from interest payment"
-    );
-    uint256 rbtcReceived = bufferBalanceAfter - bufferBalanceBefore;
-
-    // ── 4. BufferCoinbase.liquidate() → splits RBTC to output balances ─
-    IBufferCoinbaseLike buffer = IBufferCoinbaseLike(bufferCoinbaseProxy);
-    assertTrue(buffer.isLiquidable(), "Buffer should be liquidable after receiving RBTC");
-    buffer.liquidate();
-
-    // output[0] = TPInjector, output[1] = bufferOutput1
-    (, , uint256 output0Balance, ) = buffer.getOutput(0);
-    (, , uint256 output1Balance, ) = buffer.getOutput(1);
-    (, , uint256 output2Balance, ) = buffer.getOutput(2);
-    assertGt(
-      output0Balance,
-      0,
-      "output[0] (TPInjector) internal balance should be > 0 after liquidate"
-    );
-    assertGt(
-      output1Balance,
-      0,
-      "output[1] (bufferOutput1) internal balance should be > 0 after liquidate"
-    );
-    assertApproxEqAbs(
-      output0Balance + output1Balance + output2Balance,
-      rbtcReceived,
-      3,
-      "Sum of output balances should approximately equal RBTC received (dust tolerance)"
-    );
-
-    // ── 5. BufferCoinbase.flush(0) → RBTC physically sent to TPInjector
-    uint256 tpInjectorBalanceBefore = tpInjector.balance;
-    assertTrue(buffer.isFlushable(0), "output[0] should be flushable");
-    buffer.flush(0);
-    uint256 tpInjectorBalanceAfter = tpInjector.balance;
     assertEq(
-      tpInjectorBalanceAfter - tpInjectorBalanceBefore,
-      output0Balance,
-      "TPInjector should have received exactly output0Balance RBTC"
+      IMoCInrateProbe(mocInrateV1).bitProInterestTimeSpan(),
+      1 days,
+      "bitProInterestTimeSpan should be 1 day"
+    );
+
+    // ── 2. Advance time by 1 day until BitPro interest payment is enabled
+    vm.warp(block.timestamp + 1 days + 1);
+    assertTrue(
+      bitProInterestAndDistributeTask.checkTask(),
+      "TaskBitProInterestAndDistribute should be enabled after 1 day"
+    );
+
+    // ── 3. Execute TaskBitProInterestAndDistribute atomically ──────────
+    uint256 tpInjectorBalanceBefore = tpInjector.balance;
+    uint256 out1BalanceBefore = bufferOutput1.balance;
+    uint256 out2BalanceBefore = bufferOutput2.balance;
+
+    bitProInterestAndDistributeTask.runTask();
+
+    uint256 tpInjectorDelta = tpInjector.balance - tpInjectorBalanceBefore;
+    uint256 out1Delta = bufferOutput1.balance - out1BalanceBefore;
+    uint256 out2Delta = bufferOutput2.balance - out2BalanceBefore;
+    uint256 totalDistributed = tpInjectorDelta + out1Delta + out2Delta;
+
+    assertGt(tpInjectorDelta, 0, "TPInjector should have received RBTC");
+    assertGt(out1Delta, 0, "bufferOutput1 should have received RBTC");
+    assertGt(out2Delta, 0, "bufferOutput2 should have received RBTC");
+    assertApproxEqRel(
+      tpInjectorDelta,
+      (totalDistributed * bufferSplit0) / 1e18,
+      1e12,
+      "TPInjector share should match bufferSplit0"
+    );
+    assertApproxEqRel(
+      out1Delta,
+      (totalDistributed * bufferSplit1) / 1e18,
+      1e12,
+      "bufferOutput1 share should match bufferSplit1"
+    );
+    assertApproxEqRel(
+      out2Delta,
+      (totalDistributed * bufferSplit2) / 1e18,
+      1e12,
+      "bufferOutput2 share should match bufferSplit2"
+    );
+    assertFalse(
+      bitProInterestAndDistributeTask.checkTask(),
+      "Task should not be enabled immediately after execution"
+    );
+    assertEq(lendingManagerMock.triggerCount(), 1, "triggerTPInjection should have been called");
+    assertEq(lendingManagerMock.lastTpToken(), docToken, "triggerTPInjection should receive docToken");
+
+    // ── 4. Even if triggerTPInjection reverts, distribution still succeeds
+    lendingManagerMock.setShouldRevert(true);
+    vm.warp(block.timestamp + 1 days + 1);
+    uint256 tpInjectorBefore2 = tpInjector.balance;
+    bitProInterestAndDistributeTask.runTask();
+    assertGt(
+      tpInjector.balance,
+      tpInjectorBefore2,
+      "Distribution should succeed even when triggerTPInjection reverts"
     );
   }
 
@@ -874,6 +921,11 @@ contract LendingAndBorrowingV1ForkTest is Test {
     docToRbtcPriceProvider = vm.parseJsonAddress(json, _key(module, "docToRbtcPriceProvider"));
 
     newBitProRate = vm.parseJsonUint(json, _key(module, "newBitProRate"));
+    bitProInterestTimeSpan = vm.parseJsonUint(json, _key(module, "bitProInterestTimeSpan"));
+    deprecatedInterestPaymentTask = vm.parseJsonAddress(
+      json,
+      _key(module, "deprecatedInterestPaymentTask")
+    );
 
     mocSwapperExchange = vm.parseJsonAddress(json, _key(module, "mocSwapperExchange"));
     mocSwapperExchangeMultiHop = vm.parseJsonAddress(

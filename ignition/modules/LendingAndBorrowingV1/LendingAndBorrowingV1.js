@@ -1,6 +1,7 @@
 import { buildModule } from "@nomicfoundation/hardhat-ignition/modules";
+import { batchModule } from "ignition-utils";
 
-export default buildModule("LendingAndBorrowingV1Module", (m) => {
+const LendingAndBorrowingV1Module = buildModule("LendingAndBorrowingV1Module", (m) => {
   // ─── Shared addresses ───────────────────────────────────────────────────────
   const governor = m.getParameter("governor");
   const pauser = m.getParameter("pauser");
@@ -83,8 +84,13 @@ export default buildModule("LendingAndBorrowingV1Module", (m) => {
     36000,
   );
 
-  // ─── MocV1LendingAndBorrowing changer parameter ──────────────────────────────
+  // ─── MocV1LendingAndBorrowing changer parameters ─────────────────────────────
   const newBitProRate = m.getParameter("newBitProRate", "0");
+  const bitProInterestTimeSpan = m.getParameter("bitProInterestTimeSpan", 86400);
+  const deprecatedInterestPaymentTask = m.getParameter(
+    "deprecatedInterestPaymentTask",
+    "0x0000000000000000000000000000000000000000",
+  );
 
   // DOC token (TP token used in this deployment)
   const docToken = m.getParameter("docToken");
@@ -135,7 +141,9 @@ export default buildModule("LendingAndBorrowingV1Module", (m) => {
   const uSoftSlope = m.getParameter("uSoftSlope"); // e.g. "3170979198"
   const uMaxSlope = m.getParameter("uMaxSlope"); // e.g. "63419583967"
   const injectionTimeSpan = m.getParameter("injectionTimeSpan"); // e.g. "86400" (1 day)
-  const injectionBaseFactor = m.getParameter("injectionBaseFactor"); // e.g. "10000000000000000"
+  const injectionBaseFactor = m.getParameter("injectionBaseFactor"); // e.g. "100000000000000000" (10%)
+  const tpInjectorMinACValueInTP = m.getParameter("tpInjectorMinACValueInTP", "0");
+  const tpInjectionTaskGracePeriod = m.getParameter("tpInjectionTaskGracePeriod", 3600);
   const brakeFirstKink = m.getParameter("brakeFirstKink"); // e.g. "700000000000000000"
   const brakeSecondKink = m.getParameter("brakeSecondKink"); // e.g. "900000000000000000"
 
@@ -230,12 +238,12 @@ export default buildModule("LendingAndBorrowingV1Module", (m) => {
   });
 
   // Build initialize calldata for the TPInjector proxy
-  // Use interimGovernor so the deployer can call onlyAuthorizedChanger during setup.
   const tpInjectorInitData = m.encodeFunctionCall(tpInjectorImpl, "initialize", [
-    interimGovernor,
+    governor,
     pauser,
     docToken,
     lendingManagerProxy,
+    tpInjectorMinACValueInTP,
   ]);
 
   // Deploy TPInjector via ERC1967Proxy
@@ -450,8 +458,8 @@ export default buildModule("LendingAndBorrowingV1Module", (m) => {
   );
 
   // ─── 9e. Transfer governance to the real governor ───────────────────────────
-  // Now that all pool configuration is done, hand over governance of both
-  // MocLendingManager and TPInjector from InterimGovernor to the real governor.
+  // Now that all pool configuration is done, hand over governance of
+  // MocLendingManager from InterimGovernor to the real governor.
   m.call(lendingManager, "changeGovernor", [governor], {
     id: "TransferLendingManagerGovernance",
     after: [
@@ -461,11 +469,6 @@ export default buildModule("LendingAndBorrowingV1Module", (m) => {
       setLiquidationEngine,
       setLiquidationPaymentAC,
     ],
-  });
-
-  m.call(tpInjector, "changeGovernor", [governor], {
-    id: "TransferTpInjectorGovernance",
-    after: [setMocSwapperCore, setMocSwapperExchangeMultiHop, setMocFeeFlow],
   });
 
   // ─── 10. Deploy BufferCoinbase via TransparentUpgradeableProxy ──────────────
@@ -491,21 +494,15 @@ export default buildModule("LendingAndBorrowingV1Module", (m) => {
     { id: "BufferCoinbaseProxy" },
   );
 
-  const bufferFlushTask = m.contract(
-    "@moc/oracles/contracts/tasks/mocFlow/buffer/TaskFlush.sol:TaskFlush",
-    [bufferCoinbaseProxy],
-    { id: "TaskFlushBitProInterestBuffer" },
-  );
-
-  const bufferLiquidateTask = m.contract(
-    "@moc/oracles/contracts/tasks/mocFlow/buffer/TaskLiquidate.sol:TaskLiquidate",
-    [bufferCoinbaseProxy],
-    { id: "TaskLiquidateBitProInterestBuffer" },
+  const bitProInterestAndDistributeTask = m.contract(
+    "TaskBitProInterestAndDistribute",
+    [mocV1, bufferCoinbaseProxy, lendingManagerProxy, docToken],
+    { id: "TaskBitProInterestAndDistribute" },
   );
 
   const tpInjectionTask = m.contract(
-    "@moc/oracles/contracts/tasks/lending/TaskTPInjection.sol:TaskTPInjection",
-    [lendingManagerProxy, docToken],
+    "contracts/tasks/TaskTPInjection.sol:TaskTPInjection",
+    [tpInjectorProxy, tpInjectionTaskGracePeriod],
     { id: "TaskTPInjection" },
   );
 
@@ -577,11 +574,12 @@ export default buildModule("LendingAndBorrowingV1Module", (m) => {
     [
       mocInrateV1,
       newBitProRate,
+      bitProInterestTimeSpan,
       bufferCoinbaseProxy,
       [
         tasksRunner,
-        bufferFlushTask,
-        bufferLiquidateTask,
+        deprecatedInterestPaymentTask,
+        bitProInterestAndDistributeTask,
         tpInjectionTask,
         mocFeeFlowFlushTask,
         mocFeeFlowLiquidateTask,
@@ -625,8 +623,7 @@ export default buildModule("LendingAndBorrowingV1Module", (m) => {
     mocFeeFlow,
     bufferCoinbaseImpl,
     bufferCoinbaseProxy,
-    bufferFlushTask,
-    bufferLiquidateTask,
+    bitProInterestAndDistributeTask,
     tpInjectionTask,
     mocFeeFlowFlushTask,
     mocFeeFlowLiquidateTask,
@@ -638,3 +635,5 @@ export default buildModule("LendingAndBorrowingV1Module", (m) => {
     changer,
   };
 });
+
+export default batchModule(LendingAndBorrowingV1Module);
