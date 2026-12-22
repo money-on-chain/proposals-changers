@@ -4,6 +4,7 @@
     "totalCirculation": "TODO_ROC_TOTAL_CIRCULATION_DECIMAL",
     "supportersPeriodInBlocks": "86400",
     "minCpSubscriptionStake": "250000000000000000000000",
+    "maxEligibleOracles": "20",
     "withdrawLockTime": "3600",
     "minStake": "1000000000000000000",
     "preVoteExpirationTimeDelta": "3600",

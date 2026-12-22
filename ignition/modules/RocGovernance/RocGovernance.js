@@ -44,6 +44,7 @@ const RocGovernanceModule = buildModule("RocGovernance", (m) => {
   const totalCirculation = m.getParameter("totalCirculation");
   const supportersPeriodInBlocks = m.getParameter("supportersPeriodInBlocks");
   const minCpSubscriptionStake = m.getParameter("minCpSubscriptionStake");
+  const maxEligibleOracles = m.getParameter("maxEligibleOracles");
   const withdrawLockTime = m.getParameter("withdrawLockTime");
 
   const minStake = m.getParameter("minStake");
@@ -202,7 +203,7 @@ const RocGovernanceModule = buildModule("RocGovernance", (m) => {
     { id: "InitializeRocSupporters" },
   );
   const oracleManagerInitData = m.encodeFunctionCall(rocOracleManagerImplementation, "initialize", [
-    rocGovernor,
+    interimGovernor,
     minCpSubscriptionStake,
     rocStakingMachine,
     [rocStakingMachine],
@@ -213,6 +214,19 @@ const RocGovernanceModule = buildModule("RocGovernance", (m) => {
     [rocOracleManagerProxy, rocOracleManagerImplementation, oracleManagerInitData],
     { id: "InitializeRocOracleManager" },
   );
+  const setMaxEligibleOracles = m.call(
+    rocOracleManager,
+    "setMaxEligibleOracles",
+    [maxEligibleOracles],
+    {
+      id: "SetMaxEligibleOracles",
+      after: [initializeRocOracleManager],
+    },
+  );
+  const handOffOracleManager = m.call(rocOracleManager, "changeIGovernor", [rocGovernor], {
+    id: "HandOffOracleManagerToRocGovernor",
+    after: [setMaxEligibleOracles],
+  });
   const delayMachineInitData = m.encodeFunctionCall(rocDelayMachineImplementation, "initialize", [
     rocGovernor,
     rocToken,
@@ -303,7 +317,7 @@ const RocGovernanceModule = buildModule("RocGovernance", (m) => {
   });
   const handOffGovernor = m.call(rocGovernor, "transferOwnership", [rocVotingMachine], {
     id: "HandOffRocGovernorToVotingMachine",
-    after: [handOffRegistry, renounceRocMintAuthority],
+    after: [handOffRegistry, handOffOracleManager, renounceRocMintAuthority],
   });
   m.call(rocProxyAdmin, "transferOwnership", [rocUpgradeDelegator], {
     id: "HandOffRocProxyAdminToUpgradeDelegator",

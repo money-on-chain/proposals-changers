@@ -1,19 +1,20 @@
 {
   "RocGovernance": {
     "initialRecipient": "0x1111111111111111111111111111111111111111",
-    "totalCirculation": "1000000000000000000000000",
-    "supportersPeriodInBlocks": "100",
+    "totalCirculation": "1000000000000000000000000000",
+    "supportersPeriodInBlocks": "87600",
     "minCpSubscriptionStake": "250000000000000000000000",
-    "withdrawLockTime": "3600",
-    "minStake": "1000000000000000000",
-    "preVoteExpirationTimeDelta": "3600",
+    "maxEligibleOracles": "20",
+    "withdrawLockTime": "2592000",
+    "minStake": "100000000000000000000000",
+    "preVoteExpirationTimeDelta": "86400",
     "maxPreProposals": "10",
     "preVoteMinPctToWin": "5",
     "voteMinPctToVeto": "30",
     "voteMinPctForQuorum": "20",
     "voteMinPctToAccept": "50",
     "pctPrecision": "100",
-    "votingTimeDelta": "10800",
-    "acceptedStepPriorityTimeDelta": "3600"
+    "votingTimeDelta": "604800",
+    "acceptedStepPriorityTimeDelta": "86400"
   }
 }

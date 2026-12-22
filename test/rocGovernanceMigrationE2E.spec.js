@@ -126,8 +126,64 @@ const runE2E = process.env.RUN_FORK_TESTS === "true";
         priceProviderAbi,
         ethers.provider,
       ).peek({ from: ROC_TARGETS.docBucket });
+      const [rifToMocPrice, rifToMocValid] = await new ethers.Contract(
+        MAINNET_MIGRATION_PARAMETERS.rifToMocPriceProvider,
+        priceProviderAbi,
+        ethers.provider,
+      ).peek();
+      const [docToMocPrice, docToMocValid] = await new ethers.Contract(
+        MAINNET_MIGRATION_PARAMETERS.docToMocPriceProvider,
+        priceProviderAbi,
+        ethers.provider,
+      ).peek();
+      const [mocToRbtcPrice, mocToRbtcValid] = await new ethers.Contract(
+        MAINNET_MIGRATION_PARAMETERS.mocToRbtcPriceProvider,
+        priceProviderAbi,
+        ethers.provider,
+      ).peek();
+      const [mocToRifPrice, mocToRifValid] = await new ethers.Contract(
+        MAINNET_MIGRATION_PARAMETERS.mocToRifPriceProvider,
+        priceProviderAbi,
+        ethers.provider,
+      ).peek();
+      const [mocToDocPrice, mocToDocValid] = await new ethers.Contract(
+        MAINNET_MIGRATION_PARAMETERS.mocToDocPriceProvider,
+        priceProviderAbi,
+        ethers.provider,
+      ).peek();
+      const mocV1ConnectorAddr = await new ethers.Contract(
+        MAINNET_MIGRATION_PARAMETERS.mocV1Protocol,
+        ["function connector() view returns (address)"],
+        ethers.provider,
+      ).connector();
+      const mocStateAddr = await new ethers.Contract(
+        mocV1ConnectorAddr,
+        ["function mocState() view returns (address)"],
+        ethers.provider,
+      ).mocState();
+      const btcPriceProviderAddr = await new ethers.Contract(
+        mocStateAddr,
+        ["function getBtcPriceProvider() view returns (address)"],
+        ethers.provider,
+      ).getBtcPriceProvider();
+      const btcUsdCoinPairWhitelisted = await new ethers.Contract(
+        MAINNET_MIGRATION_PARAMETERS.btcUsdCoinPair,
+        ["function getPricePeekWhitelistAtIndex(uint256) view returns (address)"],
+        ethers.provider,
+      ).getPricePeekWhitelistAtIndex(0);
+      const [btcUsdPrice, btcUsdValid] = await new ethers.Contract(
+        MAINNET_MIGRATION_PARAMETERS.btcUsdCoinPair,
+        priceProviderAbi,
+        ethers.provider,
+      ).peek({ from: btcUsdCoinPairWhitelisted });
       expect(rifUsdValid).to.equal(true);
       expect(docUsdValid).to.equal(true);
+      expect(rifToMocValid).to.equal(true);
+      expect(docToMocValid).to.equal(true);
+      expect(mocToRbtcValid).to.equal(true);
+      expect(mocToRifValid).to.equal(true);
+      expect(mocToDocValid).to.equal(true);
+      expect(btcUsdValid).to.equal(true);
 
       // 1. Deploy complete ROC governance stack through the real Ignition module
       const governance = await ignition.deploy(RocGovernanceModule, {
@@ -181,6 +237,22 @@ const runE2E = process.env.RUN_FORK_TESTS === "true";
         },
       });
       const changer = changerDeployment.rocGovernanceMigrationChanger;
+      const mocFeeDistributor = changerDeployment.mocFeeDistributor;
+      const rocFeeDistributor = changerDeployment.rocFeeDistributor;
+      const mocTaskIngest = changerDeployment.mocTaskIngest;
+      const rocTaskIngest = changerDeployment.rocTaskIngest;
+      const newTasks = [
+        changerDeployment.mocTaskIngest.target,
+        changerDeployment.mocTaskSwapRbtcToMoc.target,
+        changerDeployment.mocTaskSwapMocToRbtc.target,
+        changerDeployment.rocTaskIngest.target,
+        changerDeployment.rocTaskSwapRbtcToMoc.target,
+        changerDeployment.rocTaskSwapRifToMoc.target,
+        changerDeployment.rocTaskSwapMocToRif.target,
+        changerDeployment.rocTaskSwapDocToMoc.target,
+        changerDeployment.rocTaskSwapMocToDoc.target,
+        changerDeployment.rocTaskSwapDocToRif.target,
+      ];
 
       const oldGovernor = new ethers.Contract(oldGovernorAddress, GOVERNOR_ABI, ethers.provider);
       const oldGovernorOwnerAddress = ethers.getAddress(await oldGovernor.owner());
@@ -190,16 +262,37 @@ const runE2E = process.env.RUN_FORK_TESTS === "true";
         deployer,
         governance,
         initialRecipient,
+        mocFeeDistributor,
+        mocTaskIngest,
+        mocTaskSwapRbtcToMoc: changerDeployment.mocTaskSwapRbtcToMoc,
+        mocTaskSwapMocToRbtc: changerDeployment.mocTaskSwapMocToRbtc,
+        docToRifPriceProvider: changerDeployment.docToRifPriceProvider,
+        newTasks,
         oldGovernorAddress,
         oldGovernorOwnerAddress,
         oracleSnapshots: [
           { address: rifUsdPriceProvider, price: rifUsdPrice },
           { address: docUsdPriceProvider, price: docUsdPrice },
+          { address: MAINNET_MIGRATION_PARAMETERS.rifToMocPriceProvider, price: rifToMocPrice },
+          { address: MAINNET_MIGRATION_PARAMETERS.docToMocPriceProvider, price: docToMocPrice },
+          { address: MAINNET_MIGRATION_PARAMETERS.mocToRbtcPriceProvider, price: mocToRbtcPrice },
+          { address: MAINNET_MIGRATION_PARAMETERS.mocToRifPriceProvider, price: mocToRifPrice },
+          { address: MAINNET_MIGRATION_PARAMETERS.mocToDocPriceProvider, price: mocToDocPrice },
+          { address: MAINNET_MIGRATION_PARAMETERS.btcUsdCoinPair, price: btcUsdPrice },
+          { address: btcPriceProviderAddr, price: btcUsdPrice },
         ],
         rifPro,
         rifProAmount,
         rifProRecipientAddress,
         rifProSource,
+        rocFeeDistributor,
+        rocTaskIngest,
+        rocTaskSwapRbtcToMoc: changerDeployment.rocTaskSwapRbtcToMoc,
+        rocTaskSwapRifToMoc: changerDeployment.rocTaskSwapRifToMoc,
+        rocTaskSwapMocToRif: changerDeployment.rocTaskSwapMocToRif,
+        rocTaskSwapDocToMoc: changerDeployment.rocTaskSwapDocToMoc,
+        rocTaskSwapMocToDoc: changerDeployment.rocTaskSwapMocToDoc,
+        rocTaskSwapDocToRif: changerDeployment.rocTaskSwapDocToRif,
         totalCirculation: BigInt(MAINNET_GOVERNANCE_PARAMETERS.totalCirculation),
       };
     }
@@ -349,6 +442,9 @@ const runE2E = process.env.RUN_FORK_TESTS === "true";
           governance.rocDelayMachine.target,
         );
         expect(await governance.rocOracleManager.getCoinPairCount()).to.equal(0n);
+        expect(await governance.rocOracleManager.getMaxEligibleOracles()).to.equal(
+          BigInt(MAINNET_GOVERNANCE_PARAMETERS.maxEligibleOracles),
+        );
         expect(await governance.rocSupporters.getWhiteListLen()).to.equal(1n);
       });
 
@@ -475,7 +571,8 @@ const runE2E = process.env.RUN_FORK_TESTS === "true";
           rifProSource,
         } = fixture;
 
-        await expect(executeMigration(fixture))
+        const migrationTx = await executeMigration(fixture);
+        await expect(migrationTx)
           .to.emit(changer, "RocGovernanceMigrated")
           .withArgs(
             oldGovernorAddress,
@@ -483,23 +580,64 @@ const runE2E = process.env.RUN_FORK_TESTS === "true";
             rifProRecipientAddress,
             rifProAmount,
           );
+        const receipt = await migrationTx.wait();
+        expect(receipt.gasUsed).to.be.lessThan(6_800_000n);
 
         await assertAllGovernors(governance.rocGovernor.target);
         await assertExcludedGovernorsUnchanged(oldGovernorAddress);
         expect(await rifPro.balanceOf(rifProSource.address)).to.equal(0n);
-        expect(await rifPro.balanceOf(rifProRecipientAddress)).to.equal(rifProAmount);
+        expect(await rifPro.balanceOf(changer.target)).to.equal(rifProAmount);
+        expect(await rifPro.balanceOf(rifProRecipientAddress)).to.equal(0n);
+        expect(await changer.rifProWithdrawn()).to.equal(false);
+        expect(await changer.rifProUnlockTimestamp()).to.be.greaterThan(0n);
         expect(await changer.executed()).to.equal(true);
+      });
+
+      it("locks RIFPRO for 365 days and allows permissionless withdrawal to rifProRecipient after unlock", async () => {
+        const fixture = await networkHelpers.loadFixture(e2eFixture);
+        const { changer, deployer, rifPro, rifProAmount, rifProRecipientAddress } = fixture;
+
+        await expect(changer.connect(deployer).withdrawRifPro()).to.be.revertedWithCustomError(
+          changer,
+          "NotExecuted",
+        );
+
+        await executeMigration(fixture);
+
+        const unlockTimestamp = await changer.rifProUnlockTimestamp();
+        expect(await rifPro.balanceOf(changer.target)).to.equal(rifProAmount);
+        expect(await rifPro.balanceOf(rifProRecipientAddress)).to.equal(0n);
+
+        // Still locked 1 second before unlock
+        await networkHelpers.time.setNextBlockTimestamp(unlockTimestamp - 1n);
+        await expect(changer.connect(deployer).withdrawRifPro()).to.be.revertedWithCustomError(
+          changer,
+          "RifProStillLocked",
+        );
+
+        // Any caller can trigger withdrawal once unlocked, delivering funds to rifProRecipient
+        await networkHelpers.time.setNextBlockTimestamp(unlockTimestamp);
+        await expect(changer.connect(deployer).withdrawRifPro())
+          .to.emit(changer, "RifProWithdrawn")
+          .withArgs(rifProRecipientAddress, rifProAmount);
+
+        expect(await rifPro.balanceOf(changer.target)).to.equal(0n);
+        expect(await rifPro.balanceOf(rifProRecipientAddress)).to.equal(rifProAmount);
+        expect(await changer.rifProWithdrawn()).to.equal(true);
+
+        // Second withdrawal rejected
+        await expect(changer.connect(deployer).withdrawRifPro()).to.be.revertedWithCustomError(
+          changer,
+          "RifProAlreadyWithdrawn",
+        );
       });
 
       it("cannot be called directly or executed twice", async () => {
         const fixture = await networkHelpers.loadFixture(e2eFixture);
-        const { changer, rifPro, rifProAmount, rifProSource } = fixture;
+        const { changer, rifProAmount, rifProSource } = fixture;
 
         await rifProSource.rifPro.approve(changer.target, rifProAmount);
-        await expect(changer.execute()).to.be.revertedWithCustomError(
-          rifPro,
-          "NotAuthorizedChanger",
-        );
+        await expect(changer.execute()).to.be.revertedWith("not_authorized_changer");
 
         await executeFromOldGovernor(fixture, changer.target);
         await expect(executeFromOldGovernor(fixture, changer.target)).to.be.revertedWithCustomError(
@@ -645,6 +783,865 @@ const runE2E = process.env.RUN_FORK_TESTS === "true";
         const rifAfterRedeem = await rifToken.balanceOf(deployer.address);
         expect(tpAfterRedeem).to.be.lt(tpAfterMint);
         expect(rifAfterRedeem).to.be.gt(rifBefore - rifAmount);
+
+        // Verify real protocol fees from mintTP & redeemTP landed in rocFeeDistributor's RIF_BUCKET_FEES inbox
+        const rifFeesInbox = await fixture.rocFeeDistributor.sourceInboxes(
+          ethers.keccak256(ethers.toUtf8Bytes("RIF_BUCKET_FEES")),
+        );
+        expect(await rifToken.balanceOf(rifFeesInbox)).to.be.gt(0n);
+      });
+
+      it("migrates MoC & RoC flows to dual MocFeeDistributors, resets legacy thresholds, updates TasksRunner, and routes revenues per MIP264901", async () => {
+        const fixture = await networkHelpers.loadFixture(e2eFixture);
+        await executeMigration(fixture);
+
+        const {
+          governance,
+          mocFeeDistributor,
+          newTasks,
+          oldGovernorAddress,
+          rocFeeDistributor,
+          rocTaskIngest,
+        } = fixture;
+
+        // 1. Governance split & source counts on the two MocFeeDistributor instances
+        expect(ethers.getAddress(await mocFeeDistributor.governor())).to.equal(oldGovernorAddress);
+        expect(ethers.getAddress(await rocFeeDistributor.governor())).to.equal(
+          ethers.getAddress(governance.rocGovernor.target),
+        );
+        expect(await mocFeeDistributor.getConfiguredSourcesLength()).to.equal(4n);
+        expect(await rocFeeDistributor.getConfiguredSourcesLength()).to.equal(11n);
+        expect(
+          await rocFeeDistributor.sourceInboxes(ethers.keccak256(ethers.toUtf8Bytes("RSK_LABS"))),
+        ).to.not.equal(ethers.ZeroAddress);
+
+        // 2. Upstream sources redirected to deterministic FeeSourceInboxes
+        const coiner = new ethers.Contract(
+          MAINNET_MIGRATION_PARAMETERS.coiner,
+          [
+            "function getDestination() view returns (address)",
+            "function getSecondaryDestinationPercent() view returns (uint256)",
+          ],
+          ethers.provider,
+        );
+        const coinerInbox = await mocFeeDistributor.sourceInboxes(
+          ethers.keccak256(ethers.toUtf8Bytes("COINER")),
+        );
+        expect(ethers.getAddress(await coiner.getDestination())).to.equal(
+          ethers.getAddress(coinerInbox),
+        );
+        expect(await coiner.getSecondaryDestinationPercent()).to.equal(0n);
+
+        const mocInrate = new ethers.Contract(
+          MAINNET_MIGRATION_PARAMETERS.mocInrate,
+          [
+            "function commissionsAddress() view returns (address)",
+            "function bitProInterestAddress() view returns (address)",
+          ],
+          ethers.provider,
+        );
+        expect(ethers.getAddress(await mocInrate.commissionsAddress())).to.equal(
+          ethers.getAddress(
+            await mocFeeDistributor.sourceInboxes(
+              ethers.keccak256(ethers.toUtf8Bytes("MOC_V1_FEES")),
+            ),
+          ),
+        );
+        expect(ethers.getAddress(await mocInrate.bitProInterestAddress())).to.equal(
+          ethers.getAddress(
+            await mocFeeDistributor.sourceInboxes(
+              ethers.keccak256(ethers.toUtf8Bytes("MOC_V1_WEEKLY")),
+            ),
+          ),
+        );
+
+        const bucketAbi = [
+          "function mocFeeFlowAddress() view returns (address)",
+          "function tcInterestCollectorAddress() view returns (address)",
+        ];
+        const rifBucket = new ethers.Contract(ROC_TARGETS.rifBucket, bucketAbi, ethers.provider);
+        const docBucket = new ethers.Contract(ROC_TARGETS.docBucket, bucketAbi, ethers.provider);
+        const rifWeeklyInbox = await rocFeeDistributor.sourceInboxes(
+          ethers.keccak256(ethers.toUtf8Bytes("RIF_BUCKET_WEEKLY")),
+        );
+        expect(ethers.getAddress(await rifBucket.mocFeeFlowAddress())).to.equal(
+          ethers.getAddress(
+            await rocFeeDistributor.sourceInboxes(
+              ethers.keccak256(ethers.toUtf8Bytes("RIF_BUCKET_FEES")),
+            ),
+          ),
+        );
+        expect(ethers.getAddress(await rifBucket.tcInterestCollectorAddress())).to.equal(
+          ethers.getAddress(rifWeeklyInbox),
+        );
+        expect(ethers.getAddress(await docBucket.mocFeeFlowAddress())).to.equal(
+          ethers.getAddress(
+            await rocFeeDistributor.sourceInboxes(
+              ethers.keccak256(ethers.toUtf8Bytes("DOC_BUCKET_FEES")),
+            ),
+          ),
+        );
+        expect(ethers.getAddress(await docBucket.tcInterestCollectorAddress())).to.equal(
+          ethers.getAddress(
+            await rocFeeDistributor.sourceInboxes(
+              ethers.keccak256(ethers.toUtf8Bytes("DOC_BUCKET_WEEKLY")),
+            ),
+          ),
+        );
+
+        const guard = new ethers.Contract(
+          ROC_TARGETS.mocMultiCollateralGuard,
+          [
+            "function coinbaseExecFeeRecipient() view returns (address)",
+            "function priceUpdatesFeeRecipient() view returns (address)",
+            "function rebalanceExecFeeRecipient(address) view returns (address)",
+          ],
+          ethers.provider,
+        );
+        expect(ethers.getAddress(await guard.coinbaseExecFeeRecipient())).to.equal(
+          ethers.getAddress(
+            await rocFeeDistributor.sourceInboxes(
+              ethers.keccak256(ethers.toUtf8Bytes("GUARD_GAS_REFUND")),
+            ),
+          ),
+        );
+        expect(ethers.getAddress(await guard.priceUpdatesFeeRecipient())).to.equal(
+          ethers.getAddress(
+            await rocFeeDistributor.sourceInboxes(
+              ethers.keccak256(ethers.toUtf8Bytes("GUARD_PRICE_FEES")),
+            ),
+          ),
+        );
+        expect(
+          ethers.getAddress(await guard.rebalanceExecFeeRecipient(ROC_TARGETS.rifBucket)),
+        ).to.equal(
+          ethers.getAddress(
+            await rocFeeDistributor.sourceInboxes(
+              ethers.keccak256(ethers.toUtf8Bytes("RIF_REBALANCE")),
+            ),
+          ),
+        );
+        expect(
+          ethers.getAddress(await guard.rebalanceExecFeeRecipient(ROC_TARGETS.docBucket)),
+        ).to.equal(
+          ethers.getAddress(
+            await rocFeeDistributor.sourceInboxes(
+              ethers.keccak256(ethers.toUtf8Bytes("DOC_REBALANCE")),
+            ),
+          ),
+        );
+
+        // 3. Legacy buffers & reverse auctions have thresholds reset to 0 for draining
+        for (const bufAddr of MAINNET_MIGRATION_PARAMETERS.legacyBuffers) {
+          const buf = new ethers.Contract(
+            bufAddr,
+            [
+              "function getThreshold() view returns (uint256)",
+              "function getNumOutputs() view returns (uint256)",
+              "function getOutput(uint256) view returns (address, uint256, uint256, uint256)",
+            ],
+            ethers.provider,
+          );
+          expect(await buf.getThreshold()).to.equal(0n);
+          const count = await buf.getNumOutputs();
+          for (let i = 0n; i < count; i++) {
+            const [, , , outThresh] = await buf.getOutput(i);
+            expect(outThresh).to.equal(0n);
+          }
+        }
+        for (const aucAddr of MAINNET_MIGRATION_PARAMETERS.legacyReverseAuctions) {
+          const auc = new ethers.Contract(
+            aucAddr,
+            ["function orderThreshold() view returns (uint256)"],
+            ethers.provider,
+          );
+          expect(await auc.orderThreshold()).to.equal(0n);
+        }
+
+        // 4. TasksRunner retired all 34 deprecated tasks and registered all 10 new tasks
+        const tasksRunner = new ethers.Contract(
+          MAINNET_MIGRATION_PARAMETERS.tasksRunner,
+          ["function containsTask(address) view returns (bool)"],
+          ethers.provider,
+        );
+        for (const oldTask of MAINNET_MIGRATION_PARAMETERS.deprecatedTasks) {
+          expect(await tasksRunner.containsTask(oldTask)).to.equal(false);
+        }
+        for (const newTask of newTasks) {
+          expect(await tasksRunner.containsTask(newTask)).to.equal(true);
+        }
+
+        // 5. End-to-end MIP264901 ingestion on rocFeeDistributor via TaskIngestSources:
+        //    send 1,000 RIF to RIF_BUCKET_WEEKLY inbox -> 0% MIMlabs, 70% rifBeneficiary, 30% queued RIF->MOC
+        const rifToken = new ethers.Contract(
+          MAINNET_MIGRATION_PARAMETERS.rifToken,
+          ERC20_ABI,
+          ethers.provider,
+        );
+        const mimlabsBefore = await rifToken.balanceOf(MAINNET_MIGRATION_PARAMETERS.mimlabs);
+        const beneficiaryBefore = await rifToken.balanceOf(
+          MAINNET_MIGRATION_PARAMETERS.rifBeneficiary,
+        );
+        const weeklyAmount = ethers.parseEther("1000");
+
+        await networkHelpers.impersonateAccount(KNOWN_RIF_HOLDER);
+        await networkHelpers.setBalance(KNOWN_RIF_HOLDER, ethers.parseEther("10"));
+        const holderSigner = await ethers.getSigner(KNOWN_RIF_HOLDER);
+        await rifToken.connect(holderSigner).transfer(rifWeeklyInbox, weeklyAmount);
+
+        expect(await rocTaskIngest.checkTask()).to.equal(true);
+        await rocTaskIngest.runTask();
+
+        expect(
+          (await rifToken.balanceOf(MAINNET_MIGRATION_PARAMETERS.mimlabs)) - mimlabsBefore,
+        ).to.equal(0n);
+        expect(
+          (await rifToken.balanceOf(MAINNET_MIGRATION_PARAMETERS.rifBeneficiary)) -
+            beneficiaryBefore,
+        ).to.equal(ethers.parseEther("700"));
+        expect(
+          await rocFeeDistributor.totalPendingSwapIn(
+            MAINNET_MIGRATION_PARAMETERS.rifToken,
+            MAINNET_MIGRATION_PARAMETERS.mocToken,
+          ),
+        ).to.equal(ethers.parseEther("300"));
+      });
+
+      it("ingests MoC flows (COINER Option B & MOC_V1_WEEKLY) and executes live rBTC->MOC swap", async () => {
+        const fixture = await networkHelpers.loadFixture(e2eFixture);
+        await executeMigration(fixture);
+
+        const { deployer, mocFeeDistributor, mocTaskIngest, mocTaskSwapRbtcToMoc } = fixture;
+        const mocToken = new ethers.Contract(
+          MAINNET_MIGRATION_PARAMETERS.mocToken,
+          ERC20_ABI,
+          ethers.provider,
+        );
+
+        // 1. COINER (Option B): 2,000 MOC -> 25% Cold Wallet, 52.5% Supporters, 2.25% TasksRunner, 20.25% BTC/USD
+        const coinerInbox = await mocFeeDistributor.sourceInboxes(
+          ethers.keccak256(ethers.toUtf8Bytes("COINER")),
+        );
+        const coinerAmount = ethers.parseEther("2000");
+
+        await networkHelpers.impersonateAccount(MAINNET_MIGRATION_PARAMETERS.supporters);
+        await networkHelpers.setBalance(
+          MAINNET_MIGRATION_PARAMETERS.supporters,
+          ethers.parseEther("10"),
+        );
+        const supportersSigner = await ethers.getSigner(MAINNET_MIGRATION_PARAMETERS.supporters);
+        await mocToken.connect(supportersSigner).transfer(coinerInbox, coinerAmount);
+
+        const coldBefore = await mocToken.balanceOf(MAINNET_MIGRATION_PARAMETERS.coldWallet);
+        const supportersBefore = await mocToken.balanceOf(MAINNET_MIGRATION_PARAMETERS.supporters);
+        const tasksRunnerBefore = await mocToken.balanceOf(
+          MAINNET_MIGRATION_PARAMETERS.tasksRunner,
+        );
+        const btcPairBefore = await mocToken.balanceOf(MAINNET_MIGRATION_PARAMETERS.btcUsdCoinPair);
+
+        expect(await mocTaskIngest.checkTask()).to.equal(true);
+        await mocTaskIngest.runTask();
+
+        expect(
+          (await mocToken.balanceOf(MAINNET_MIGRATION_PARAMETERS.coldWallet)) - coldBefore,
+        ).to.equal(ethers.parseEther("500"));
+        expect(
+          (await mocToken.balanceOf(MAINNET_MIGRATION_PARAMETERS.supporters)) - supportersBefore,
+        ).to.equal(ethers.parseEther("1050"));
+        expect(
+          (await mocToken.balanceOf(MAINNET_MIGRATION_PARAMETERS.tasksRunner)) - tasksRunnerBefore,
+        ).to.equal(ethers.parseEther("45"));
+        expect(
+          (await mocToken.balanceOf(MAINNET_MIGRATION_PARAMETERS.btcUsdCoinPair)) - btcPairBefore,
+        ).to.equal(ethers.parseEther("405"));
+
+        // 2. MOC_V1_WEEKLY: 0.05 rBTC -> 50% MIMlabs direct, 50% queued rBTC->MOC (70/3/27)
+        const mocWeeklyInbox = await mocFeeDistributor.sourceInboxes(
+          ethers.keccak256(ethers.toUtf8Bytes("MOC_V1_WEEKLY")),
+        );
+        const mimlabsRbtcBefore = await ethers.provider.getBalance(
+          MAINNET_MIGRATION_PARAMETERS.mimlabs,
+        );
+        await deployer.sendTransaction({
+          to: mocWeeklyInbox,
+          value: ethers.parseEther("0.05"),
+        });
+
+        expect(await mocTaskIngest.checkTask()).to.equal(true);
+        await mocTaskIngest.runTask();
+
+        expect(
+          (await ethers.provider.getBalance(MAINNET_MIGRATION_PARAMETERS.mimlabs)) -
+            mimlabsRbtcBefore,
+        ).to.equal(ethers.parseEther("0.025"));
+        expect(
+          await mocFeeDistributor.totalPendingSwapIn(
+            ethers.ZeroAddress,
+            MAINNET_MIGRATION_PARAMETERS.mocToken,
+          ),
+        ).to.equal(ethers.parseEther("0.025"));
+
+        // 3. Execute live rBTC -> MOC swap via commonSwapper
+        const supBeforeSwap = await mocToken.balanceOf(MAINNET_MIGRATION_PARAMETERS.supporters);
+        const trBeforeSwap = await mocToken.balanceOf(MAINNET_MIGRATION_PARAMETERS.tasksRunner);
+        const btcBeforeSwap = await mocToken.balanceOf(MAINNET_MIGRATION_PARAMETERS.btcUsdCoinPair);
+
+        expect(await mocTaskSwapRbtcToMoc.checkTask()).to.equal(true);
+        await mocTaskSwapRbtcToMoc.runTask();
+
+        expect(
+          await mocFeeDistributor.totalPendingSwapIn(
+            ethers.ZeroAddress,
+            MAINNET_MIGRATION_PARAMETERS.mocToken,
+          ),
+        ).to.be.lessThan(ethers.parseEther("0.025"));
+        expect(await mocToken.balanceOf(MAINNET_MIGRATION_PARAMETERS.supporters)).to.be.greaterThan(
+          supBeforeSwap,
+        );
+        expect(
+          await mocToken.balanceOf(MAINNET_MIGRATION_PARAMETERS.tasksRunner),
+        ).to.be.greaterThan(trBeforeSwap);
+        expect(
+          await mocToken.balanceOf(MAINNET_MIGRATION_PARAMETERS.btcUsdCoinPair),
+        ).to.be.greaterThan(btcBeforeSwap);
+      });
+
+      it("executes live RIF->MOC, DOC->RIF (DocToRifPriceProvider), and DOC->MOC swaps on rocFeeDistributor", async () => {
+        const fixture = await networkHelpers.loadFixture(e2eFixture);
+        await executeMigration(fixture);
+
+        const {
+          deployer,
+          docToRifPriceProvider,
+          rocFeeDistributor,
+          rocTaskIngest,
+          rocTaskSwapRifToMoc,
+          rocTaskSwapDocToRif,
+          rocTaskSwapDocToMoc,
+        } = fixture;
+
+        // Verify DocToRifPriceProvider was whitelisted on live rifUsdCoinPair during execute()
+        const rifUsdCoinPair = new ethers.Contract(
+          MAINNET_MIGRATION_PARAMETERS.rifUsdCoinPair,
+          ["function isPricePeekWhitelisted(address) view returns (bool)"],
+          ethers.provider,
+        );
+        expect(await rifUsdCoinPair.isPricePeekWhitelisted(docToRifPriceProvider.target)).to.equal(
+          true,
+        );
+
+        // Refresh oracle prices on the fork using exact fork-block snapshots (Ignition mines ~55 blocks)
+        const DataProviderFactory = await ethers.getContractFactory(
+          "@moc/roc/contracts/providers/DataProvider.sol:DataProvider",
+        );
+        const freshDataProvider = await DataProviderFactory.deploy(
+          deployer.address,
+          ethers.parseEther("1"),
+        );
+        const dataProviderCode = await ethers.provider.getCode(freshDataProvider.target);
+        for (const { address, price } of fixture.oracleSnapshots) {
+          await networkHelpers.setCode(address, dataProviderCode);
+          await networkHelpers.setStorageAt(address, "0x1", price);
+        }
+        const rifToken = new ethers.Contract(
+          MAINNET_MIGRATION_PARAMETERS.rifToken,
+          ERC20_ABI,
+          ethers.provider,
+        );
+        const docToken = new ethers.Contract(
+          MAINNET_MIGRATION_PARAMETERS.docToken,
+          ERC20_ABI,
+          ethers.provider,
+        );
+        const mocToken = new ethers.Contract(
+          MAINNET_MIGRATION_PARAMETERS.mocToken,
+          ERC20_ABI,
+          ethers.provider,
+        );
+
+        // 1. RIF_BUCKET_WEEKLY: 20,000 RIF -> 30% (6,000 RIF) queued RIF->MOC (> 5,000 RIF threshold)
+        const rifWeeklyInbox = await rocFeeDistributor.sourceInboxes(
+          ethers.keccak256(ethers.toUtf8Bytes("RIF_BUCKET_WEEKLY")),
+        );
+        await networkHelpers.impersonateAccount(ROC_TARGETS.rifBucket);
+        await networkHelpers.setBalance(ROC_TARGETS.rifBucket, ethers.parseEther("10"));
+        const rifHolderSigner = await ethers.getSigner(ROC_TARGETS.rifBucket);
+        await rifToken
+          .connect(rifHolderSigner)
+          .transfer(rifWeeklyInbox, ethers.parseEther("20000"));
+
+        await rocTaskIngest.runTask();
+        expect(
+          await rocFeeDistributor.totalPendingSwapIn(
+            MAINNET_MIGRATION_PARAMETERS.rifToken,
+            MAINNET_MIGRATION_PARAMETERS.mocToken,
+          ),
+        ).to.equal(ethers.parseEther("6000"));
+
+        const rifPairMocBefore = await mocToken.balanceOf(
+          MAINNET_MIGRATION_PARAMETERS.rifUsdCoinPair,
+        );
+        const trMocBefore = await mocToken.balanceOf(MAINNET_MIGRATION_PARAMETERS.tasksRunner);
+        const btcPairMocBefore = await mocToken.balanceOf(
+          MAINNET_MIGRATION_PARAMETERS.btcUsdCoinPair,
+        );
+
+        expect(await rocTaskSwapRifToMoc.checkTask()).to.equal(true);
+        await rocTaskSwapRifToMoc.runTask();
+
+        expect(
+          await rocFeeDistributor.totalPendingSwapIn(
+            MAINNET_MIGRATION_PARAMETERS.rifToken,
+            MAINNET_MIGRATION_PARAMETERS.mocToken,
+          ),
+        ).to.be.lessThan(ethers.parseEther("6000"));
+        expect(
+          await mocToken.balanceOf(MAINNET_MIGRATION_PARAMETERS.rifUsdCoinPair),
+        ).to.be.greaterThan(rifPairMocBefore);
+        expect(
+          await mocToken.balanceOf(MAINNET_MIGRATION_PARAMETERS.tasksRunner),
+        ).to.be.greaterThan(trMocBefore);
+        expect(
+          await mocToken.balanceOf(MAINNET_MIGRATION_PARAMETERS.btcUsdCoinPair),
+        ).to.be.greaterThan(btcPairMocBefore);
+
+        // 2. DOC_BUCKET_WEEKLY: 1,500 DOC -> 70% (1,050 DOC) queued DOC->RIF, 30% (450 DOC) queued DOC->MOC
+        const docWeeklyInbox = await rocFeeDistributor.sourceInboxes(
+          ethers.keccak256(ethers.toUtf8Bytes("DOC_BUCKET_WEEKLY")),
+        );
+        const mocV1ConnectorAddr = await new ethers.Contract(
+          MAINNET_MIGRATION_PARAMETERS.mocV1Protocol,
+          ["function connector() view returns (address)"],
+          ethers.provider,
+        ).connector();
+        const mocExchangeAddr = await new ethers.Contract(
+          mocV1ConnectorAddr,
+          ["function mocExchange() view returns (address)"],
+          ethers.provider,
+        ).mocExchange();
+        await networkHelpers.impersonateAccount(mocExchangeAddr);
+        await networkHelpers.setBalance(mocExchangeAddr, ethers.parseEther("10"));
+        const mocExchangeSigner = await ethers.getSigner(mocExchangeAddr);
+        const docMinter = new ethers.Contract(
+          docToken.target,
+          ["function mint(address account, uint256 amount) returns (bool)"],
+          mocExchangeSigner,
+        );
+        await docMinter.mint(docWeeklyInbox, ethers.parseEther("1500"));
+
+        await rocTaskIngest.runTask();
+        expect(
+          await rocFeeDistributor.totalPendingSwapIn(
+            MAINNET_MIGRATION_PARAMETERS.docToken,
+            MAINNET_MIGRATION_PARAMETERS.rifToken,
+          ),
+        ).to.equal(ethers.parseEther("1050"));
+        expect(
+          await rocFeeDistributor.totalPendingSwapIn(
+            MAINNET_MIGRATION_PARAMETERS.docToken,
+            MAINNET_MIGRATION_PARAMETERS.mocToken,
+          ),
+        ).to.equal(ethers.parseEther("450"));
+
+        // 2a. Execute live DOC -> RIF swap (exercises DocToRifPriceProvider + multihopSwapper)
+        const beneficiaryRifBefore = await rifToken.balanceOf(
+          MAINNET_MIGRATION_PARAMETERS.rifBeneficiary,
+        );
+        expect(await rocTaskSwapDocToRif.checkTask()).to.equal(true);
+        await rocTaskSwapDocToRif.runTask();
+
+        expect(
+          await rocFeeDistributor.totalPendingSwapIn(
+            MAINNET_MIGRATION_PARAMETERS.docToken,
+            MAINNET_MIGRATION_PARAMETERS.rifToken,
+          ),
+        ).to.be.lessThan(ethers.parseEther("1050"));
+        expect(
+          await rifToken.balanceOf(MAINNET_MIGRATION_PARAMETERS.rifBeneficiary),
+        ).to.be.greaterThan(beneficiaryRifBefore);
+
+        // 2b. Execute live DOC -> MOC swap
+        const trMocBeforeDoc = await mocToken.balanceOf(MAINNET_MIGRATION_PARAMETERS.tasksRunner);
+        const btcPairMocBeforeDoc = await mocToken.balanceOf(
+          MAINNET_MIGRATION_PARAMETERS.btcUsdCoinPair,
+        );
+        expect(await rocTaskSwapDocToMoc.checkTask()).to.equal(true);
+        await rocTaskSwapDocToMoc.runTask();
+
+        expect(
+          await rocFeeDistributor.totalPendingSwapIn(
+            MAINNET_MIGRATION_PARAMETERS.docToken,
+            MAINNET_MIGRATION_PARAMETERS.mocToken,
+          ),
+        ).to.be.lessThan(ethers.parseEther("450"));
+        expect(
+          await mocToken.balanceOf(MAINNET_MIGRATION_PARAMETERS.tasksRunner),
+        ).to.be.greaterThan(trMocBeforeDoc);
+        expect(
+          await mocToken.balanceOf(MAINNET_MIGRATION_PARAMETERS.btcUsdCoinPair),
+        ).to.be.greaterThan(btcPairMocBeforeDoc);
+      });
+
+      it("ingests RSK_LABS, GUARD_GAS_REFUND, and GUARD_PRICE_FEES on rocFeeDistributor and swaps rBTC->MOC", async () => {
+        const fixture = await networkHelpers.loadFixture(e2eFixture);
+        await executeMigration(fixture);
+
+        const { deployer, rocFeeDistributor, rocTaskIngest, rocTaskSwapRbtcToMoc } = fixture;
+        const mocToken = new ethers.Contract(
+          MAINNET_MIGRATION_PARAMETERS.mocToken,
+          ERC20_ABI,
+          ethers.provider,
+        );
+
+        const rskLabsInbox = await rocFeeDistributor.sourceInboxes(
+          ethers.keccak256(ethers.toUtf8Bytes("RSK_LABS")),
+        );
+        const guardGasInbox = await rocFeeDistributor.sourceInboxes(
+          ethers.keccak256(ethers.toUtf8Bytes("GUARD_GAS_REFUND")),
+        );
+        const guardPriceInbox = await rocFeeDistributor.sourceInboxes(
+          ethers.keccak256(ethers.toUtf8Bytes("GUARD_PRICE_FEES")),
+        );
+
+        await deployer.sendTransaction({ to: rskLabsInbox, value: ethers.parseEther("0.02") });
+        await deployer.sendTransaction({ to: guardGasInbox, value: ethers.parseEther("0.02") });
+        await deployer.sendTransaction({ to: guardPriceInbox, value: ethers.parseEther("0.02") });
+
+        expect(await rocTaskIngest.checkTask()).to.equal(true);
+        await rocTaskIngest.runTask();
+
+        expect(
+          await rocFeeDistributor.totalPendingSwapIn(
+            ethers.ZeroAddress,
+            MAINNET_MIGRATION_PARAMETERS.mocToken,
+          ),
+        ).to.equal(ethers.parseEther("0.06"));
+
+        const rifPairBefore = await mocToken.balanceOf(MAINNET_MIGRATION_PARAMETERS.rifUsdCoinPair);
+        const btcPairBefore = await mocToken.balanceOf(MAINNET_MIGRATION_PARAMETERS.btcUsdCoinPair);
+        const trBefore = await mocToken.balanceOf(MAINNET_MIGRATION_PARAMETERS.tasksRunner);
+
+        expect(await rocTaskSwapRbtcToMoc.checkTask()).to.equal(true);
+        await rocTaskSwapRbtcToMoc.runTask();
+
+        expect(
+          await rocFeeDistributor.totalPendingSwapIn(
+            ethers.ZeroAddress,
+            MAINNET_MIGRATION_PARAMETERS.mocToken,
+          ),
+        ).to.be.lessThan(ethers.parseEther("0.06"));
+        expect(
+          await mocToken.balanceOf(MAINNET_MIGRATION_PARAMETERS.rifUsdCoinPair),
+        ).to.be.greaterThan(rifPairBefore);
+        expect(
+          await mocToken.balanceOf(MAINNET_MIGRATION_PARAMETERS.btcUsdCoinPair),
+        ).to.be.greaterThan(btcPairBefore);
+        expect(
+          await mocToken.balanceOf(MAINNET_MIGRATION_PARAMETERS.tasksRunner),
+        ).to.be.greaterThan(trBefore);
+      });
+
+      it("allows ROC governance to update rocFeeDistributor swapConfig via vote and rejects oldGovernor", async () => {
+        const fixture = await networkHelpers.loadFixture(e2eFixture);
+        await executeMigration(fixture);
+
+        const { rocFeeDistributor } = fixture;
+        const newThreshold = ethers.parseEther("7500");
+
+        const swapConfigChanger = await ethers.deployContract(
+          "MocFeeDistributorSetSwapConfigChanger",
+          [
+            rocFeeDistributor.target,
+            MAINNET_MIGRATION_PARAMETERS.rifToken,
+            MAINNET_MIGRATION_PARAMETERS.mocToken,
+            MAINNET_MIGRATION_PARAMETERS.multihopSwapper,
+            MAINNET_MIGRATION_PARAMETERS.rifToMocPriceProvider,
+            newThreshold,
+            BigInt(MAINNET_MIGRATION_PARAMETERS.rifToMocSlippage),
+          ],
+        );
+
+        await expect(
+          executeFromOldGovernor(fixture, swapConfigChanger.target),
+        ).to.be.revertedWithCustomError(rocFeeDistributor, "NotAuthorizedChanger");
+
+        await executeRocVote(fixture, swapConfigChanger.target);
+
+        const cfg = await rocFeeDistributor.swapConfigs(
+          MAINNET_MIGRATION_PARAMETERS.rifToken,
+          MAINNET_MIGRATION_PARAMETERS.mocToken,
+        );
+        expect(cfg.orderThreshold).to.equal(newThreshold);
+      });
+
+      it("upgrades both a UUPS RoC contract (rocFeeDistributor) and a governance TransparentProxy (rocGovernedRegistry) via ROC votes", async () => {
+        const fixture = await networkHelpers.loadFixture(e2eFixture);
+        await executeMigration(fixture);
+
+        const { governance, rocFeeDistributor } = fixture;
+        const EIP1967_IMPL_SLOT =
+          "0x360894a13ba1a3210667c828492db98dca3e2076cc3735a920a3ca505d382bbc";
+
+        // 1. UUPS upgrade on rocFeeDistributor via ROC vote
+        const FeeDistributorFactory = await ethers.getContractFactory(
+          "@moc/flow-v31/contracts/feeDistributor/MocFeeDistributor.sol:MocFeeDistributor",
+        );
+        const newFeeDistributorImpl = await FeeDistributorFactory.deploy();
+        const uupsChanger = await ethers.deployContract("UupsUpgradeChanger", [
+          rocFeeDistributor.target,
+          newFeeDistributorImpl.target,
+        ]);
+
+        await expect(
+          executeFromOldGovernor(fixture, uupsChanger.target),
+        ).to.be.revertedWithCustomError(rocFeeDistributor, "NotAuthorizedChanger");
+
+        await executeRocVote(fixture, uupsChanger.target);
+
+        const actualImplSlot = await ethers.provider.getStorage(
+          rocFeeDistributor.target,
+          EIP1967_IMPL_SLOT,
+        );
+        expect(ethers.getAddress("0x" + actualImplSlot.slice(26))).to.equal(
+          ethers.getAddress(newFeeDistributorImpl.target),
+        );
+
+        // 2. TransparentProxy upgrade on rocGovernedRegistry via rocUpgradeDelegator -> rocProxyAdmin
+        const RegistryFactory = await ethers.getContractFactory(
+          "@moc/voting/contracts/GovernedRegistry.sol:GovernedRegistry",
+        );
+        const newRegistryImpl = await RegistryFactory.deploy();
+        const transparentChanger = await ethers.deployContract("UpgradeDelegatorChanger", [
+          governance.rocUpgradeDelegator.target,
+          governance.rocGovernedRegistry.target,
+          newRegistryImpl.target,
+        ]);
+
+        await executeRocVote(fixture, transparentChanger.target);
+
+        expect(
+          ethers.getAddress(
+            await governance.rocProxyAdmin.getProxyImplementation(
+              governance.rocGovernedRegistry.target,
+            ),
+          ),
+        ).to.equal(ethers.getAddress(newRegistryImpl.target));
+      });
+
+      it("executes live MOC->rBTC, MOC->RIF, and MOC->DOC swaps on mocFeeDistributor and rocFeeDistributor", async () => {
+        const fixture = await networkHelpers.loadFixture(e2eFixture);
+        await executeMigration(fixture);
+
+        const {
+          deployer,
+          mocFeeDistributor,
+          mocTaskIngest,
+          mocTaskSwapMocToRbtc,
+          rocFeeDistributor,
+          rocTaskIngest,
+          rocTaskSwapMocToRif,
+          rocTaskSwapMocToDoc,
+        } = fixture;
+
+        // Refresh oracle prices on the fork after Ignition's ~55 blocks
+        const DataProviderFactory = await ethers.getContractFactory(
+          "@moc/roc/contracts/providers/DataProvider.sol:DataProvider",
+        );
+        const freshDataProvider = await DataProviderFactory.deploy(
+          deployer.address,
+          ethers.parseEther("1"),
+        );
+        const dataProviderCode = await ethers.provider.getCode(freshDataProvider.target);
+        for (const { address, price } of fixture.oracleSnapshots) {
+          await networkHelpers.setCode(address, dataProviderCode);
+          await networkHelpers.setStorageAt(address, "0x1", price);
+        }
+
+        const mocToken = new ethers.Contract(
+          MAINNET_MIGRATION_PARAMETERS.mocToken,
+          ERC20_ABI,
+          ethers.provider,
+        );
+        const rifToken = new ethers.Contract(
+          MAINNET_MIGRATION_PARAMETERS.rifToken,
+          ERC20_ABI,
+          ethers.provider,
+        );
+        const docToken = new ethers.Contract(
+          MAINNET_MIGRATION_PARAMETERS.docToken,
+          ERC20_ABI,
+          ethers.provider,
+        );
+
+        await networkHelpers.impersonateAccount(MAINNET_MIGRATION_PARAMETERS.supporters);
+        await networkHelpers.setBalance(
+          MAINNET_MIGRATION_PARAMETERS.supporters,
+          ethers.parseEther("10"),
+        );
+        const mocWhale = await ethers.getSigner(MAINNET_MIGRATION_PARAMETERS.supporters);
+
+        // 1. MoC MOC_V1_FEES (MOC): 250,000 MOC -> 10% (25,000 MOC) queued MOC->rBTC (> 20,000 threshold)
+        const mocV1FeesInbox = await mocFeeDistributor.sourceInboxes(
+          ethers.keccak256(ethers.toUtf8Bytes("MOC_V1_FEES")),
+        );
+        await mocToken.connect(mocWhale).transfer(mocV1FeesInbox, ethers.parseEther("250000"));
+        await mocTaskIngest.runTask();
+        expect(
+          await mocFeeDistributor.totalPendingSwapIn(
+            MAINNET_MIGRATION_PARAMETERS.mocToken,
+            ethers.ZeroAddress,
+          ),
+        ).to.equal(ethers.parseEther("25000"));
+
+        const mocV1RbtcBefore = await ethers.provider.getBalance(
+          MAINNET_MIGRATION_PARAMETERS.mocV1Protocol,
+        );
+        expect(await mocTaskSwapMocToRbtc.checkTask()).to.equal(true);
+        await mocTaskSwapMocToRbtc.runTask();
+        expect(
+          await mocFeeDistributor.totalPendingSwapIn(
+            MAINNET_MIGRATION_PARAMETERS.mocToken,
+            ethers.ZeroAddress,
+          ),
+        ).to.be.lessThan(ethers.parseEther("25000"));
+        expect(
+          await ethers.provider.getBalance(MAINNET_MIGRATION_PARAMETERS.mocV1Protocol),
+        ).to.be.greaterThan(mocV1RbtcBefore);
+
+        // 2. RoC RIF_BUCKET_FEES (MOC): 40,000 MOC -> 77.5% (31,000 MOC) queued MOC->RIF (> 20,000 threshold)
+        const rifFeesInbox = await rocFeeDistributor.sourceInboxes(
+          ethers.keccak256(ethers.toUtf8Bytes("RIF_BUCKET_FEES")),
+        );
+        await mocToken.connect(mocWhale).transfer(rifFeesInbox, ethers.parseEther("40000"));
+        await rocTaskIngest.runTask();
+        expect(
+          await rocFeeDistributor.totalPendingSwapIn(
+            MAINNET_MIGRATION_PARAMETERS.mocToken,
+            MAINNET_MIGRATION_PARAMETERS.rifToken,
+          ),
+        ).to.equal(ethers.parseEther("31000"));
+
+        const rifBucketBefore = await rifToken.balanceOf(ROC_TARGETS.rifBucket);
+        const beneficiaryBefore = await rifToken.balanceOf(
+          MAINNET_MIGRATION_PARAMETERS.rifBeneficiary,
+        );
+        expect(await rocTaskSwapMocToRif.checkTask()).to.equal(true);
+        await rocTaskSwapMocToRif.runTask();
+        expect(
+          await rocFeeDistributor.totalPendingSwapIn(
+            MAINNET_MIGRATION_PARAMETERS.mocToken,
+            MAINNET_MIGRATION_PARAMETERS.rifToken,
+          ),
+        ).to.be.lessThan(ethers.parseEther("31000"));
+        expect(await rifToken.balanceOf(ROC_TARGETS.rifBucket)).to.be.greaterThan(rifBucketBefore);
+        expect(
+          await rifToken.balanceOf(MAINNET_MIGRATION_PARAMETERS.rifBeneficiary),
+        ).to.be.greaterThan(beneficiaryBefore);
+
+        // 3. RoC DOC_BUCKET_FEES (MOC): 100,000 MOC -> 25% (25,000 MOC) queued MOC->DOC (> 20,000 threshold)
+        const docFeesInbox = await rocFeeDistributor.sourceInboxes(
+          ethers.keccak256(ethers.toUtf8Bytes("DOC_BUCKET_FEES")),
+        );
+        await mocToken.connect(mocWhale).transfer(docFeesInbox, ethers.parseEther("100000"));
+        await rocTaskIngest.runTask();
+        expect(
+          await rocFeeDistributor.totalPendingSwapIn(
+            MAINNET_MIGRATION_PARAMETERS.mocToken,
+            MAINNET_MIGRATION_PARAMETERS.docToken,
+          ),
+        ).to.equal(ethers.parseEther("25000"));
+
+        const docBucketBefore = await docToken.balanceOf(ROC_TARGETS.docBucket);
+        expect(await rocTaskSwapMocToDoc.checkTask()).to.equal(true);
+        await rocTaskSwapMocToDoc.runTask();
+        expect(
+          await rocFeeDistributor.totalPendingSwapIn(
+            MAINNET_MIGRATION_PARAMETERS.mocToken,
+            MAINNET_MIGRATION_PARAMETERS.docToken,
+          ),
+        ).to.be.lessThan(ethers.parseEther("25000"));
+        expect(await docToken.balanceOf(ROC_TARGETS.docBucket)).to.be.greaterThan(docBucketBefore);
+      });
+
+      it("allows permissionless draining of legacy Buffers and ReverseAuctions after thresholds are reset to zero", async () => {
+        const fixture = await networkHelpers.loadFixture(e2eFixture);
+        await executeMigration(fixture);
+
+        const { deployer } = fixture;
+        const mocToken = new ethers.Contract(
+          MAINNET_MIGRATION_PARAMETERS.mocToken,
+          ERC20_ABI,
+          ethers.provider,
+        );
+
+        // 1. Drain legacy mocRewardsBuffer (legacyBuffers[0]) with a tiny 10 MOC dust amount
+        const legacyBufferAddr = MAINNET_MIGRATION_PARAMETERS.legacyBuffers[0];
+        const legacyBuffer = new ethers.Contract(
+          legacyBufferAddr,
+          ["function liquidate() external", "function flush(uint256 index) external"],
+          deployer,
+        );
+        await networkHelpers.impersonateAccount(MAINNET_MIGRATION_PARAMETERS.supporters);
+        await networkHelpers.setBalance(
+          MAINNET_MIGRATION_PARAMETERS.supporters,
+          ethers.parseEther("10"),
+        );
+        const mocWhale = await ethers.getSigner(MAINNET_MIGRATION_PARAMETERS.supporters);
+        await mocToken.connect(mocWhale).transfer(legacyBufferAddr, ethers.parseEther("10"));
+
+        const bufBalBefore = await mocToken.balanceOf(legacyBufferAddr);
+        await legacyBuffer.liquidate();
+        await legacyBuffer.flush(0);
+        await legacyBuffer.flush(1);
+        await legacyBuffer.flush(2);
+        expect(await mocToken.balanceOf(legacyBufferAddr)).to.be.lessThan(bufBalBefore);
+
+        // 2. Drain legacy rBTC->MOC ReverseAuction (legacyReverseAuctions[0]) with 0.001 rBTC dust
+        const legacyAuctionAddr = MAINNET_MIGRATION_PARAMETERS.legacyReverseAuctions[0];
+        const legacyAuction = new ethers.Contract(
+          legacyAuctionAddr,
+          ["function triggerOrders() external"],
+          deployer,
+        );
+        await deployer.sendTransaction({
+          to: legacyAuctionAddr,
+          value: ethers.parseEther("0.001"),
+        });
+        const balBefore = await ethers.provider.getBalance(legacyAuctionAddr);
+        await legacyAuction.triggerOrders();
+        expect(await ethers.provider.getBalance(legacyAuctionAddr)).to.be.lessThan(balBefore);
+      });
+
+      it("enforces pauser isolation between mocFeeDistributor (mocPauser) and rocFeeDistributor (rocPauser)", async () => {
+        const fixture = await networkHelpers.loadFixture(e2eFixture);
+        await executeMigration(fixture);
+
+        const { mocFeeDistributor, rocFeeDistributor } = fixture;
+        const mocPauserAddr = MAINNET_MIGRATION_PARAMETERS.mocPauser;
+        const rocPauserAddr = MAINNET_MIGRATION_PARAMETERS.rocPauser;
+        expect(ethers.getAddress(mocPauserAddr)).to.not.equal(ethers.getAddress(rocPauserAddr));
+
+        await networkHelpers.impersonateAccount(mocPauserAddr);
+        await networkHelpers.setBalance(mocPauserAddr, ethers.parseEther("10"));
+        const mocPauserSigner = await ethers.getSigner(mocPauserAddr);
+
+        await networkHelpers.impersonateAccount(rocPauserAddr);
+        await networkHelpers.setBalance(rocPauserAddr, ethers.parseEther("10"));
+        const rocPauserSigner = await ethers.getSigner(rocPauserAddr);
+
+        // mocPauser can pause/unpause mocFeeDistributor, but NOT rocFeeDistributor
+        await mocFeeDistributor.connect(mocPauserSigner).pause();
+        expect(await mocFeeDistributor.paused()).to.equal(true);
+        await mocFeeDistributor.connect(mocPauserSigner).unpause();
+        expect(await mocFeeDistributor.paused()).to.equal(false);
+        await expect(rocFeeDistributor.connect(mocPauserSigner).pause()).to.revert(ethers);
+
+        // rocPauser can pause/unpause rocFeeDistributor, but NOT mocFeeDistributor
+        await rocFeeDistributor.connect(rocPauserSigner).pause();
+        expect(await rocFeeDistributor.paused()).to.equal(true);
+        await rocFeeDistributor.connect(rocPauserSigner).unpause();
+        expect(await rocFeeDistributor.paused()).to.equal(false);
+        await expect(mocFeeDistributor.connect(rocPauserSigner).pause()).to.revert(ethers);
       });
     });
   },
