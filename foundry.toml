@@ -5,6 +5,7 @@ out = "out"
 libs = ["node_modules"]
 remappings = [
   "@moc/flow/=node_modules/@moc/flow/",
+  "@moc/flow-v31/=node_modules/@moc/flow-v31/",
   "@moc/lending/=node_modules/@moc/lending/",
   "@moc/main/=node_modules/@moc/main/",
   "@moc/moc-main/=node_modules/@moc/moc-main/",
@@ -26,4 +27,5 @@ fs_permissions = [
   { access = "read", path = "./ignition/modules/LendingAndBorrowingV1/parameters" },
   { access = "read", path = "./ignition/modules/MIP26-4001/parameters" },
   { access = "read", path = "./ignition/modules/upgrade_votingMachine/parameters" },
+  { access = "read", path = "./ignition/modules/RocGovernanceMigrationChanger/parameters" },
 ]
