@@ -28,6 +28,9 @@ export default {
       "@moc/flow/contracts/BufferCoinbase.sol",
       "@moc/flow/contracts/BufferToken.sol",
       "@moc/flow/contracts/Coiner.sol",
+      "@moc/flow-v31/contracts/feeDistributor/MocFeeDistributor.sol",
+      "@moc/oracles/contracts/tasks/mocFlow/feeDistributor/TaskIngestSources.sol",
+      "@moc/oracles/contracts/tasks/mocFlow/feeDistributor/TaskExecuteSwap.sol",
       "@moc/oracles/contracts/Supporters.sol",
       "@moc/oracles/contracts/CoinPairPrice.sol",
       "@moc/oracles/contracts/LiquidationEngine.sol",
@@ -45,9 +48,21 @@ export default {
       "@moc/lending/contracts/MocLendingReader.sol",
       "@moc/lending/contracts/TPInjector.sol",
       "@moc/price-oracle-interfaces/contracts/PriceProviderInverse.sol",
+      "@moc/price-oracle-interfaces/contracts/PriceProviderDiv.sol",
       "@openzeppelin/contracts/proxy/ERC1967/ERC1967Proxy.sol",
+      "@openzeppelin/contracts/proxy/transparent/ProxyAdmin.sol",
       "@openzeppelin/contracts/proxy/transparent/TransparentUpgradeableProxy.sol",
+      "@moc/main/contracts/tokens/MocRC20.sol",
+      "@moc/main/contracts/multiCollateral/MocMultiCollateralGuard.sol",
+      "@moc/main/contracts/queue/MocQueue.sol",
+      "@moc/periphery/contracts/MocToken.sol",
+      "@moc/oracles/contracts/DelayMachine.sol",
+      "@moc/oracles/contracts/OracleManager.sol",
+      "@moc/oracles/contracts/Staking.sol",
+      "@moc/voting/contracts/GovernedRegistry.sol",
       "@moc/voting/contracts/VotingMachine.sol",
+      "@moc/voting/contracts/moc-governance/Governance/Governor.sol",
+      "@moc/voting/contracts/moc-governance/Upgradeability/UpgradeDelegator.sol",
     ],
     compilers: [
       {
@@ -143,6 +158,17 @@ export default {
       chainId: 30,
       accounts: process.env.PRIVATE_KEY ? [process.env.PRIVATE_KEY] : [],
     },
+
+    rskMainnetFork: {
+      type: "edr-simulated",
+      forking: {
+        url: process.env.RSK_MAINNET_RPC_URL || "https://public-node.rsk.co",
+        blockNumber: process.env.FORK_BLOCK_NUMBER
+          ? Number(process.env.FORK_BLOCK_NUMBER)
+          : 9500000,
+      },
+      chainId: 30,
+    },
   },
   verify: {
     // Rootstock explorer is still experimental
@@ -162,6 +188,8 @@ export default {
   chainDescriptors: {
     31: {
       name: "Rootstock Testnet",
+      chainType: "generic",
+      hardforkHistory: { london: { blockNumber: 0 } },
       blockExplorers: {
         etherscan: {
           url: "",
@@ -176,6 +204,8 @@ export default {
     },
     30: {
       name: "Rootstock Mainnet",
+      chainType: "generic",
+      hardforkHistory: { london: { blockNumber: 0 } },
       blockExplorers: {
         etherscan: {
           url: "",
