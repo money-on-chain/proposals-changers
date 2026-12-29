@@ -25,12 +25,13 @@ Additionally, an oracle that subscribes mid-round and immediately withdraws belo
   - Priority 2: otherwise (all eligible oracles are subscribed or still within their 1-day grace period), the lowest-staked eligible oracle is evicted only if the new registrant has strictly more stake.
 - In both cases, the evicted oracle is removed from `eligibleOracles` and unsubscribed from all coin pairs, while its identity remains in `registeredOracles` so any active round completes uninterrupted. A displaced registered oracle can re-enter `eligibleOracles` by topping up stake and calling `Staking.registerOracle` again (or remove its identity via `removeOracle` once no longer in an active round).
 - Exposes `getMinEligibleOracleStake()` to query the current minimum stake among eligible oracles.
+- Limits oracle signing address rotations (`setOracleAddress` and re-registration with a new `oracleAddr`) to at most `3` changes per `30`-day window (`MAX_ORACLE_ADDRESS_CHANGES`, `ORACLE_ADDRESS_CHANGE_WINDOW`, queryable via `getOracleAddressChangeInfo(address)`), and rejects `address(0)` as an oracle address (authorized governance changers remain exempt from the rate limit).
 
 ### 2. Upgrade `CoinPairPrice` (`BTC/USD`, `RIF/USD`) and `TasksRunner`
 
-- Adds governed setters `setMaxSubscribedOraclesPerRound(uint256)` and `setMaxOraclesPerRound(uint256)` in `RoundManager`, and `setMinOraclesPerRound(uint256)` in `CoinPairPrice` (local override mirroring `TasksRunner` to avoid external `Registry` calls on every price publication).
+- Adds governed setters `setMaxSubscribedOraclesPerRound(uint256)` and `setMaxOraclesPerRound(uint256)` in `RoundManager`, and `setMinOraclesPerRound(uint256)`, `addEmergencyPublishWhitelist(address)`, `removeEmergencyPublishWhitelist(address)`, and `isEmergencyPublishWhitelisted(address)` in `CoinPairPrice`.
 - Optimizes gas on price publications and task executions by avoiding redundant `SSTORE` writes to `lastSignedRoundByOracle` / `missedSignatureRoundsByOracle` after an oracle's first signature in a round, caching storage references in the signature verification loop, and failing stale `publishPriceWithExpiration` transactions before external calls.
-- Includes quorum-toggle withdrawal protection (`joinedAtBlock`), preventing an oracle that joined an active round mid-round from withdrawing below the minimum stake before the join lock expires (unless replaced by another unselected oracle, the round is ready to switch, or the round is below `minOraclesPerRound`).
+- Includes quorum-toggle withdrawal protection (`joinedAtBlock`), preventing an oracle that joined an active round mid-round from leaving the current round via withdrawal before the join lock expires (unless the round is ready to switch or the round is below `minOraclesPerRound`).
 
 ### 3. Apply new subscription limits via governance
 
@@ -39,6 +40,7 @@ Through the `MIP265101OracleSubscriptionLimits` changer contract (configured via
 - Updates `minCPSubscriptionStake` (`800,000 MOC` on RSK Mainnet), `maxEligibleOracles` (`15`), and `eligibleOracles` on `OracleManager`. The `initialEligibleOracles` list is automatically populated in the changer constructor from the union of currently subscribed oracles across `BTC/USD`, `RIF/USD`, and `TasksRunner` meeting `minCPSubscriptionStake` (top `maxEligibleOracles` by stake), can be previewed via `computeInitialEligibleOracles()`, and can be permissionlessly refreshed prior to execution via `refreshInitialEligibleOracles()`.
 - Updates `maxSubscribedOraclesPerRound` (`12`) and `maxMissedSigRounds` (`3` rounds) on `BTC/USD`, `RIF/USD`, and `TasksRunner`, and caches `minOraclesPerRound` locally on `BTC/USD` and `RIF/USD`.
 - Automatically prunes any subscriber across the 3 feeds that is not in `eligibleOracles` or has stake below `minCPSubscriptionStake` at execution time.
+- Dewhitelists the emergency price feeder (`emergencyPriceFeeder`) from `BTC/USD` and `RIF/USD` `CoinPairPrice`.
 
 > [!WARNING]
 > Before executing this proposal, preview `computeInitialEligibleOracles()` and call `refreshInitialEligibleOracles()` if any legitimate oracle joined or left between deployment and execution.

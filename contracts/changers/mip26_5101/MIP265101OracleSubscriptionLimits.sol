@@ -28,6 +28,11 @@ interface IRoundManagerLimits {
   function setMaxMissedSigRounds(uint256 maxMissedSigRounds) external;
 }
 
+interface ICoinPairEmergencyWhitelist {
+  function isEmergencyPublishWhitelisted(address account) external view returns (bool);
+  function removeEmergencyPublishWhitelist(address account) external;
+}
+
 /**
  * @title MIP265101OracleSubscriptionLimits
  * @notice Upgrades OracleManager, BTC/USD CoinPairPrice, RIF/USD CoinPairPrice, and TasksRunner
@@ -49,6 +54,7 @@ contract MIP265101OracleSubscriptionLimits is IChangeContract {
   uint256 public immutable maxEligibleOracles;
   uint256 public immutable maxSubscribedOraclesPerRound;
   uint256 public immutable maxMissedSigRounds;
+  address public immutable emergencyPriceFeeder;
   address[] public initialEligibleOracles;
 
   event InitialEligibleOraclesRefreshed(address[] eligibleOracles);
@@ -72,6 +78,7 @@ contract MIP265101OracleSubscriptionLimits is IChangeContract {
    * @param maxEligibleOracles_ New global maximum number of eligible oracles (must be > 0).
    * @param maxSubscribedOraclesPerRound_ Max subscribed oracles per round applied to all 3 feeds.
    * @param maxMissedSigRounds_ Max consecutive rounds without valid signatures before auto-unsubscribe (applied to all 3 feeds).
+   * @param emergencyPriceFeeder_ Emergency price feeder address to remove from BTC/USD and RIF/USD emergency publish whitelists.
    */
   constructor(
     address oracleManagerProxy_,
@@ -85,7 +92,8 @@ contract MIP265101OracleSubscriptionLimits is IChangeContract {
     uint256 minCPSubscriptionStake_,
     uint256 maxEligibleOracles_,
     uint256 maxSubscribedOraclesPerRound_,
-    uint256 maxMissedSigRounds_
+    uint256 maxMissedSigRounds_,
+    address emergencyPriceFeeder_
   ) {
     require(oracleManagerProxy_ != address(0), "Invalid OracleManager");
     require(btcUsdCoinPair_ != address(0), "Invalid BTC/USD coin pair");
@@ -105,6 +113,7 @@ contract MIP265101OracleSubscriptionLimits is IChangeContract {
     require(minCPSubscriptionStake_ > 0, "Invalid min subscription stake");
     require(maxEligibleOracles_ > 0, "Invalid max eligible oracles");
     require(maxSubscribedOraclesPerRound_ > 0, "Invalid max subscribed oracles");
+    require(emergencyPriceFeeder_ != address(0), "Invalid emergency price feeder");
 
     oracleManagerProxy = oracleManagerProxy_;
     btcUsdCoinPair = btcUsdCoinPair_;
@@ -120,6 +129,7 @@ contract MIP265101OracleSubscriptionLimits is IChangeContract {
     maxEligibleOracles = maxEligibleOracles_;
     maxSubscribedOraclesPerRound = maxSubscribedOraclesPerRound_;
     maxMissedSigRounds = maxMissedSigRounds_;
+    emergencyPriceFeeder = emergencyPriceFeeder_;
 
     refreshInitialEligibleOracles();
   }
@@ -225,6 +235,26 @@ contract MIP265101OracleSubscriptionLimits is IChangeContract {
     IRoundManagerLimits(rifUsdCoinPair).setMinOraclesPerRound(
       IRoundManagerLimits(rifUsdCoinPair).getMinOraclesPerRound()
     );
+
+    // 6. Dewhitelist the emergency price feeder on both CoinPairs.
+    if (
+      ICoinPairEmergencyWhitelist(btcUsdCoinPair).isEmergencyPublishWhitelisted(
+        emergencyPriceFeeder
+      )
+    ) {
+      ICoinPairEmergencyWhitelist(btcUsdCoinPair).removeEmergencyPublishWhitelist(
+        emergencyPriceFeeder
+      );
+    }
+    if (
+      ICoinPairEmergencyWhitelist(rifUsdCoinPair).isEmergencyPublishWhitelisted(
+        emergencyPriceFeeder
+      )
+    ) {
+      ICoinPairEmergencyWhitelist(rifUsdCoinPair).removeEmergencyPublishWhitelist(
+        emergencyPriceFeeder
+      );
+    }
   }
 
   function _collectFeedCandidates(
