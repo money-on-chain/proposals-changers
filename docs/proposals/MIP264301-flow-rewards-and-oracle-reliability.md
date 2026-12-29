@@ -2,7 +2,7 @@
 
 > :memo: `MIP#264301`
 
-> :warning: **Status: `In voting`**
+> :warning: **Status: `Implemented`**
 
 ## Overview
 
@@ -68,3 +68,14 @@ MOC issuance and rewards reach their existing destinations through fewer steps, 
 
 > :information_source: Info: All changes, upgrades, and reconfigurations to existing contracts, including the exact parameter values, can be audited directly in the changer contract, whose [source code is published and verified in the block explorer](https://rootstock.blockscout.com/address/0x768F4ff937C5197738D2EC78d75019CA7D0BBFAa?tab=contract) linked above.
 
+---
+
+## Status
+
+📣 The voting process is over:
+* `29.5%` of the MOC tokens total supply participated in the vote.
+* `100%` voted in favor.
+* No one vote voted against the proposal.
+* The change was successfully implemented.
+
+[TX ID: `0xfb69f6c5f231d55806a45c05b2afdec3205b580d4b9afc83da85e07bb5f4be9e`](https://rootstock.blockscout.com/tx/0xfb69f6c5f231d55806a45c05b2afdec3205b580d4b9afc83da85e07bb5f4be9e)
