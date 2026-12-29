@@ -2,6 +2,17 @@
   "schemaVersion": 1,
   "proposals": [
     {
+      "mip": "MIP#265101",
+      "title": "Oracle Subscription Limits, Global Registration Cap, and Quorum Protection",
+      "tags": ["oracles"],
+      "status": "Draft",
+      "date": null,
+      "summary": "Upgrades OracleManager, BTC/USD and RIF/USD CoinPairPrice feeds, and TasksRunner to enforce a 15-oracle global eligible cap, raises minCPSubscriptionStake to 800,000 MOC, sets maxSubscribedOraclesPerRound to 12 and maxMissedSigRounds to 3 across all feeds, adds join-lock withdrawal protection, and optimizes publication gas.",
+      "file": "MIP265101-oracle-subscription-limits.md",
+      "forumUrl": null,
+      "changers": []
+    },
+    {
       "mip": "MIP#264301",
       "title": "Flow Rewards and Oracle Reliability Improvements",
       "tags": ["doc", "usdrif", "oracles"],

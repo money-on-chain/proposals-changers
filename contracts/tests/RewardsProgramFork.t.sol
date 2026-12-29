@@ -6,7 +6,7 @@ import { IERC20 } from "@openzeppelin/contracts/token/ERC20/IERC20.sol";
 import { TaskTriggerOrder } from "@moc/oracles/contracts/tasks/mocFlow/reverseAuction/TaskTriggerOrder.sol";
 import { TaskSplit } from "@moc/oracles/contracts/tasks/mocFlow/commissionSplitter/TaskSplit.sol";
 import { TaskRewardsStartPeriod } from "@moc/oracles/contracts/tasks/mocFlow/rewards/TaskRewardsStartPeriod.sol";
-import { MIP264301FlowUpdate, IMIP264301UpgradeDelegator, IMIP264301Buffer, IMIP264301TasksRunner, IMIP264301TriggerOrderTask } from "../changers/mip26_4301/MIP264301FlowUpdate.sol";
+import { MIP264301FlowUpdate, IMIP264301UpgradeDelegator, IMIP264301Buffer, IMIP264301TasksRunner, IMIP264301TriggerOrderTask, IMIP264301RifBucket } from "../changers/mip26_4301/MIP264301FlowUpdate.sol";
 import { RewardsProgram, IRewardsProgramCoiner, IRewardsProgramDistributor, IRewardsProgramTasksRunner } from "../changers/rewards_program/RewardsProgram.sol";
 import { IChangeContract } from "../interfaces/IChangeContract.sol";
 import { IGovernor } from "../interfaces/IGovernor.sol";
@@ -267,7 +267,9 @@ contract RewardsProgramForkTest is Test {
       [address(deprecatedSplitTask), address(newSplitTask)],
       triggerOrderTasks,
       vm.parseJsonAddress(mip4301Params, ".MIP264301Module.rifUsdCoinPair"),
-      coinPairImpl
+      coinPairImpl,
+      IMIP264301RifBucket(vm.parseJsonAddress(mip4301Params, ".MIP264301Module.rifBucket")),
+      vm.parseJsonAddress(mip4301Params, ".MIP264301Module.mocRifPriceProvider")
     );
     _executeChanger(mip264301);
   }
