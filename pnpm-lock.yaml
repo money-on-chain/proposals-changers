@@ -2838,7 +2838,7 @@ packages:
     resolution: {integrity: sha512-dcyqhDvX1C46lXZcVqCpK+FtMRQVdIMN6/Df5js2zouUsqG7I6sFxitIC+7KYK29KdXOLHdu9zL4sFnoVQnqaA==}
 
   ignition-utils@https://codeload.github.com/money-on-chain/ignition-utils/tar.gz/786b080cda2b7636fcc48e14cf2d5fff2a36915f:
-    resolution: {tarball: https://codeload.github.com/money-on-chain/ignition-utils/tar.gz/786b080cda2b7636fcc48e14cf2d5fff2a36915f}
+    resolution: {gitHosted: true, tarball: https://codeload.github.com/money-on-chain/ignition-utils/tar.gz/786b080cda2b7636fcc48e14cf2d5fff2a36915f}
     version: 1.0.0
 
   ignore@5.3.2:

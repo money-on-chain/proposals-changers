@@ -2,6 +2,7 @@ export const npmFilesToBuild = [
   "@moneyonchain/proposals-changers/contracts/changers/mocV1LendingAndBorrowing/MocV1LendingAndBorrowing.sol",
   "@moneyonchain/proposals-changers/contracts/changers/mip26_4001/MIP264001RifUsdSubsidy.sol",
   "@moneyonchain/proposals-changers/contracts/changers/mip26_4301/MIP264301FlowUpdate.sol",
+  "@moneyonchain/proposals-changers/contracts/changers/rewards_program/RewardsProgram.sol",
   "@moneyonchain/proposals-changers/contracts/changers/roc_governance_migration/RocGovernanceMigrationChanger.sol",
   "@moneyonchain/proposals-changers/contracts/governance/RocProxyInitializationGuard.sol",
   "@moc/periphery/contracts/MocToken.sol",
@@ -39,4 +40,5 @@ export const npmFilesToBuild = [
   "@moc/oracles/contracts/tasks/lending/TaskTPInjection.sol",
   "@moc/oracles/contracts/tasks/mocFlow/reverseAuction/TaskTriggerOrder.sol",
   "@moc/oracles/contracts/tasks/mocFlow/commissionSplitter/TaskSplit.sol",
+  "@moc/oracles/contracts/tasks/mocFlow/rewards/TaskRewardsStartPeriod.sol",
 ];
