@@ -12,6 +12,7 @@ const MIP265101Module = buildModule("MIP265101Module", (m) => {
   const maxEligibleOracles = m.getParameter("maxEligibleOracles");
   const maxSubscribedOraclesPerRound = m.getParameter("maxSubscribedOraclesPerRound");
   const maxMissedSigRounds = m.getParameter("maxMissedSigRounds");
+  const emergencyPriceFeeder = m.getParameter("emergencyPriceFeeder");
 
   const oracleManagerImplementation = m.contract("DeployableOracleManager", [], {
     id: "OracleManagerImplementation",
@@ -44,6 +45,7 @@ const MIP265101Module = buildModule("MIP265101Module", (m) => {
     maxEligibleOracles,
     maxSubscribedOraclesPerRound,
     maxMissedSigRounds,
+    emergencyPriceFeeder,
   ]);
 
   return {

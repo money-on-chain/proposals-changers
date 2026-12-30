@@ -27,6 +27,11 @@ interface IOracleManagerProbe {
   function isEligibleOracle(address ownerAddr) external view returns (bool);
   function getMinEligibleOracleStake() external view returns (uint256);
   function REGISTRATION_GRACE_PERIOD() external view returns (uint256);
+  function MAX_ORACLE_ADDRESS_CHANGES() external view returns (uint256);
+  function ORACLE_ADDRESS_CHANGE_WINDOW() external view returns (uint256);
+  function getOracleAddressChangeInfo(
+    address ownerAddr
+  ) external view returns (uint256 windowStart, uint256 count);
   function setMinCPSubscriptionStake(uint256 minCPSubscriptionStake) external;
   function setMaxEligibleOracles(uint256 maxEligibleOracles) external;
   function setEligibleOracles(address[] calldata oracles) external;
@@ -69,6 +74,10 @@ interface ICoinPairProbe {
   function setMaxSubscribedOraclesPerRound(uint256 maxSubscribedOraclesPerRound) external;
   function setMaxOraclesPerRound(uint256 maxOraclesPerRound) external;
   function setMinOraclesPerRound(uint256 minOraclesPerRound) external;
+  function getEmergencyPublishWhitelistLen() external view returns (uint256);
+  function getEmergencyPublishWhitelistAtIndex(uint256 idx) external view returns (address);
+  function isEmergencyPublishWhitelisted(address account) external view returns (bool);
+  function emergencyPublish(uint256 price) external;
   function publishPrice(
     uint256 version,
     bytes32 pair,
@@ -168,6 +177,7 @@ contract MIP265101OracleSubscriptionLimitsForkTest is Test, OracleTestHelper {
   uint256 internal maxEligibleOracles;
   uint256 internal maxSubscribedOraclesPerRound;
   uint256 internal maxMissedSigRounds;
+  address internal emergencyPriceFeeder;
 
   address internal newOracleManagerImpl;
   address internal newCoinPairPriceImpl;
@@ -195,6 +205,7 @@ contract MIP265101OracleSubscriptionLimitsForkTest is Test, OracleTestHelper {
       ".MIP265101Module.maxSubscribedOraclesPerRound"
     );
     maxMissedSigRounds = vm.parseJsonUint(params, ".MIP265101Module.maxMissedSigRounds");
+    emergencyPriceFeeder = vm.parseJsonAddress(params, ".MIP265101Module.emergencyPriceFeeder");
 
     governor = IGovernor(IOracleManagerProbe(oracleManagerProxy).governor());
 
@@ -231,6 +242,27 @@ contract MIP265101OracleSubscriptionLimitsForkTest is Test, OracleTestHelper {
       rifSubsBefore: _getSubscribers(rifUsdCoinPair),
       tasksSubsBefore: _getSubscribers(tasksRunner)
     });
+
+    assertEq(
+      ICoinPairProbe(btcUsdCoinPair).getEmergencyPublishWhitelistLen(),
+      1,
+      "BTC/USD should have 1 emergency publisher pre-upgrade"
+    );
+    assertEq(
+      ICoinPairProbe(btcUsdCoinPair).getEmergencyPublishWhitelistAtIndex(0),
+      emergencyPriceFeeder,
+      "BTC/USD pre-upgrade emergency publisher mismatch"
+    );
+    assertEq(
+      ICoinPairProbe(rifUsdCoinPair).getEmergencyPublishWhitelistLen(),
+      1,
+      "RIF/USD should have 1 emergency publisher pre-upgrade"
+    );
+    assertEq(
+      ICoinPairProbe(rifUsdCoinPair).getEmergencyPublishWhitelistAtIndex(0),
+      emergencyPriceFeeder,
+      "RIF/USD pre-upgrade emergency publisher mismatch"
+    );
 
     _executeChanger();
 
@@ -283,6 +315,32 @@ contract MIP265101OracleSubscriptionLimitsForkTest is Test, OracleTestHelper {
       maxSubscribedOraclesPerRound,
       "RIF/USD maxSubscribedOraclesPerRound"
     );
+
+    // 5. Verify the emergency price feeder was dewhitelisted on both CoinPairs.
+    assertFalse(
+      ICoinPairProbe(btcUsdCoinPair).isEmergencyPublishWhitelisted(emergencyPriceFeeder),
+      "BTC/USD emergencyPriceFeeder should be dewhitelisted"
+    );
+    assertFalse(
+      ICoinPairProbe(rifUsdCoinPair).isEmergencyPublishWhitelisted(emergencyPriceFeeder),
+      "RIF/USD emergencyPriceFeeder should be dewhitelisted"
+    );
+    assertEq(
+      ICoinPairProbe(btcUsdCoinPair).getEmergencyPublishWhitelistLen(),
+      0,
+      "BTC/USD emergency whitelist should be empty"
+    );
+    assertEq(
+      ICoinPairProbe(rifUsdCoinPair).getEmergencyPublishWhitelistLen(),
+      0,
+      "RIF/USD emergency whitelist should be empty"
+    );
+    vm.prank(emergencyPriceFeeder);
+    vm.expectRevert("Address is not whitelisted");
+    ICoinPairProbe(btcUsdCoinPair).emergencyPublish(100_000 ether);
+    vm.prank(emergencyPriceFeeder);
+    vm.expectRevert("Address is not whitelisted");
+    ICoinPairProbe(rifUsdCoinPair).emergencyPublish(1 ether);
     assertEq(
       ITasksRunnerProbe(tasksRunner).getMaxSubscribedOraclesPerRound(),
       maxSubscribedOraclesPerRound,
@@ -615,7 +673,7 @@ contract MIP265101OracleSubscriptionLimitsForkTest is Test, OracleTestHelper {
     // Immediate withdrawal below minCPSubscriptionStake must revert due to join-lock
     uint256 joinerActualStake = om.getStake(joiner);
     vm.prank(joiner);
-    vm.expectRevert("Cannot withdraw below minimum stake before join lock expires");
+    vm.expectRevert("Cannot leave current round before join lock expires");
     staking.withdraw(joinerActualStake);
 
     // Once MIN_JOIN_LOCK_BLOCKS elapse, withdrawal succeeds
@@ -625,6 +683,57 @@ contract MIP265101OracleSubscriptionLimitsForkTest is Test, OracleTestHelper {
 
     assertFalse(cp.isOracleInCurrentRound(joiner), "joiner should leave round after withdraw");
     assertFalse(cp.isSubscribed(joiner), "joiner should be unsubscribed after withdraw");
+  }
+
+  /// @notice Verifies OracleManager v3.1.2 oracle address rotation rate limit (max 3 changes per
+  ///         30-day window) and zero-address guard on mainnet fork after upgrade.
+  function test_oracleAddressChangeLimitOnMainnetFork() public {
+    _executeChanger();
+
+    IOracleManagerProbe om = IOracleManagerProbe(oracleManagerProxy);
+    IStakingProbe staking = IStakingProbe(om.getStakingContract());
+
+    assertEq(om.MAX_ORACLE_ADDRESS_CHANGES(), 3, "MAX_ORACLE_ADDRESS_CHANGES mismatch");
+    assertEq(om.ORACLE_ADDRESS_CHANGE_WINDOW(), 30 days, "ORACLE_ADDRESS_CHANGE_WINDOW mismatch");
+
+    address[] memory eligible = om.getEligibleOracles();
+    require(eligible.length > 0, "expected eligible oracles");
+    address owner = eligible[0];
+
+    // Zero address must be rejected without consuming a change slot
+    vm.prank(owner);
+    vm.expectRevert("Oracle address cannot be 0x0");
+    staking.setOracleAddress(address(0));
+
+    (, uint256 countBefore) = om.getOracleAddressChangeInfo(owner);
+    assertEq(countBefore, 0, "failed zero-address call should not consume window");
+
+    // 3 address rotations within 30 days succeed
+    for (uint256 i = 1; i <= 3; i++) {
+      address newSigner = vm.addr(0xEE00 + i);
+      vm.prank(owner);
+      staking.setOracleAddress(newSigner);
+      assertEq(om.getOracleOwner(newSigner), owner, "rotated oracle owner mismatch");
+    }
+
+    (uint256 windowStart, uint256 countAfter3) = om.getOracleAddressChangeInfo(owner);
+    assertGt(windowStart, 0, "windowStart should be recorded");
+    assertEq(countAfter3, 3, "count should be 3 after 3 rotations");
+
+    // 4th rotation inside the same 30-day window reverts
+    vm.prank(owner);
+    vm.expectRevert("Oracle address change limit reached");
+    staking.setOracleAddress(vm.addr(0xEE04));
+
+    // After 30 days, the window resets and rotation succeeds again
+    vm.warp(windowStart + 30 days);
+    address postWindowSigner = vm.addr(0xEE05);
+    vm.prank(owner);
+    staking.setOracleAddress(postWindowSigner);
+    assertEq(om.getOracleOwner(postWindowSigner), owner, "post-window rotation owner mismatch");
+
+    (, uint256 countAfterReset) = om.getOracleAddressChangeInfo(owner);
+    assertEq(countAfterReset, 1, "count should reset to 1 in new window");
   }
 
   /// @notice Verifies the new per-feed maxSubscribedOraclesPerRound (12) cap on BTC/USD:
@@ -890,7 +999,8 @@ contract MIP265101OracleSubscriptionLimitsForkTest is Test, OracleTestHelper {
         minCPSubscriptionStake,
         maxEligibleOracles,
         maxSubscribedOraclesPerRound,
-        maxMissedSigRounds
+        maxMissedSigRounds,
+        emergencyPriceFeeder
       );
   }
 
